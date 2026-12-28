@@ -31,8 +31,7 @@ export MARKET_ZIP="$out"
 makensis -V2 "-DVERSION=$version" installer.nsi
 mkdir "$stage/portable"
 cp "launcher/target/$target/release/market-launcher.exe" "$stage/portable/StalzoneLauncher.exe"
-cp market/README-RU.txt "$stage/portable"
-cp -R licenses "$stage/portable/Licenses"
+cp market/README-RU.txt LICENSE THIRD-PARTY-NOTICES.txt "$stage/portable/"
 (cd "$stage/portable" && zip -rq "$stage/$portable" .)
 mv "$stage/$portable" "$dir/$portable"
 (cd "$dir" && sha256sum StalzoneMarket-Setup.exe "$portable" "$(basename "$out")" > SHA256SUMS.txt)

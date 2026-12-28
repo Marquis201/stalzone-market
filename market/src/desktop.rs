@@ -63,12 +63,18 @@ pub fn run() {
                 "image/png"
             } else if file.ends_with(".js") {
                 "text/javascript; charset=utf-8"
+            } else if file.ends_with(".txt") {
+                "text/plain; charset=utf-8"
             } else if file.ends_with(".css") {
                 "text/css"
             } else {
                 "text/html; charset=utf-8"
             };
-            let data = asset(file);
+            let data: Option<&'static [u8]> = match file {
+                "LICENSE.txt" => Some(include_bytes!("../../LICENSE")),
+                "THIRD-PARTY-NOTICES.txt" => Some(include_bytes!("../../THIRD-PARTY-NOTICES.txt")),
+                _ => asset(file),
+            };
             Response::builder()
                 .status(if data.is_some() { 200 } else { 404 })
                 .header("Content-Type", mime)

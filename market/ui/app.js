@@ -597,7 +597,25 @@ function explain() {
 <p>Для лота берём меньшую из медиан за сутки, неделю, последний надёжный день и последние три таких дня. Ограничиваем всю пачку ценой чуть ниже следующего предложения за тот же объём. Сохранившиеся копии тоже конкурируют. Среди последних сделок за сутки ищем пачки объёмом от половины до двух размеров лота. Если их нет, рекомендацию не даём. При трёх и более дополнительно ограничиваем цену их медианой. Сводка может быть неполной.</p>
 <p>Из выручки вычитаем комиссию с округлением вверх. Порог затрат учитывает цель по доходности и минимум 1 ₽ прибыли в худшем из двух сценариев — падение по настройке или нижний 20-й процентиль дневных медиан за 14 дней. Личные расходы добавь в «Перекупе».</p>
 <p>Нужны свежие лоты (30 мин), сканирование сделок за 2 часа, хотя бы четыре дня с 3+ сделками за неделю и последняя такая точка за два дня. Пропускаем падение цены от 12%, спрос ниже половины обычного, недостаток сделок, отсутствие конкурента и лоты с остатком менее двух минут. Кандидаты сортируются по прибыли в стресс-сценарии. Это оценка, срок продажи и прибыль неизвестны.</p>
-<p>Иконки и параметры © EXBO-Studio, stalzone-database. Изображения уменьшены и преобразованы в WebP. Независимый инструмент.</p><button class="link" onclick="licenseInfo()">Лицензия Apache 2.0</button></div>`;
+<p>Иконки и параметры © EXBO-Studio, stalzone-database. Изображения уменьшены и преобразованы в WebP. Независимый инструмент.</p><button class="link" onclick="licenseInfo()">Лицензия Apache 2.0</button>
+${window.marketVersion ? `<button class="link" onclick="showLicense(false)">Условия использования STALZONE Market</button>
+<button class="link" onclick="showLicense(true)">Сторонние компоненты</button>` : ''}
+</div>`;
+}
+
+async function showLicense(thirdParty) {
+  const title = thirdParty ? 'Сторонние компоненты' : 'Условия использования STALZONE Market';
+  const file = thirdParty ? 'THIRD-PARTY-NOTICES.txt' : 'LICENSE.txt';
+  popup(title, '<pre id="licenseText" style="white-space:pre-wrap;overflow-wrap:anywhere">Загрузка…</pre>', true);
+  const target = $('licenseText');
+  try {
+    const response = await fetch(file);
+    if (!response.ok) throw new Error();
+    target.textContent = await response.text();
+  } catch {
+    target.textContent = 'Не удалось прочитать документ. Открой файл ' +
+      (thirdParty ? file : 'LICENSE') + ' в папке установки.';
+  }
 }
 
 function deleteTrade(j) {
