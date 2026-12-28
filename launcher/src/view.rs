@@ -435,7 +435,7 @@ pub fn verify(h: HWND) -> bool {
             null_mut(),
             RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN,
         );
-        PAINTED.load(Ordering::Relaxed) == 3
+        (PAINTED.load(Ordering::Relaxed) & 7) == 7
             && [LAUNCH, REMOTE, PICK, SETTINGS, HERO, STATUS]
                 .iter()
                 .all(|id| {
