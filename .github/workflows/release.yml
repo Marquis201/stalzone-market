@@ -1,0 +1,97 @@
+name: Release Windows
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Номер новой версии, например 2.2.0'
+        required: true
+        type: string
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: read
+concurrency:
+  group: windows-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-mingw-w64-x86-64-posix zip nsis
+          rustup toolchain install 1.91.1 --profile minimal --target x86_64-pc-windows-gnu
+          rustup override set 1.91.1
+      - name: Test and package
+        id: package
+        env:
+          RELEASE_VERSION: ${{ inputs.version || github.ref_name }}
+        run: |
+          bash build.sh "$RELEASE_VERSION"
+          echo "version=${RELEASE_VERSION#v}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: dist/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+  smoke:
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows
+          path: dist
+      - name: Install and verify launcher window
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $install = Start-Process -FilePath '.\dist\StalzoneMarket-Setup.exe' -ArgumentList '/S' -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Setup failed $($install.ExitCode)" }
+          $app = "$env:LOCALAPPDATA\Programs\StalzoneMarket\StalzoneLauncher.exe"
+          $test = Start-Process -FilePath $app -ArgumentList '--self-test' -PassThru
+          if (!$test.WaitForExit(30000)) {
+            $test.Kill()
+            throw 'Launcher timed out'
+          }
+          if ($test.ExitCode -ne 0) { throw "Launcher failed $($test.ExitCode)" }
+          $state = Get-Content "$env:LOCALAPPDATA\StalzoneMarketLauncher\state.json" -Raw | ConvertFrom-Json
+          if (!$state.auto -or $state.repo -ne $env:GITHUB_REPOSITORY) { throw 'Incorrect update source' }
+          $zip = Get-ChildItem '.\dist\StalzoneMarket-Update-*.zip'
+          if ($state.current -ne (Get-FileHash $zip.FullName).Hash) { throw 'Embedded package mismatch' }
+
+  publish:
+    needs: [build, smoke]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows
+          path: dist
+      - name: Publish stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          (cd dist && sha256sum -c SHA256SUMS.txt)
+          gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" \
+            --title "STALZONE Market $VERSION" --notes-file NOTES.txt
+          echo "[Скачать установщик]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest/download/StalzoneMarket-Setup.exe)" >> "$GITHUB_STEP_SUMMARY"

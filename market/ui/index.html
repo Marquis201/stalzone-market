@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'"
+    />
+    <meta name="theme-color" content="#131019" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="STALZONE" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="apple-touch-icon" href="icon-180.png?v=21" />
+    <link rel="icon" href="icon-192.png?v=21" />
+    <link rel="manifest" href="app.webmanifest" />
+    <title>STALZONE Market</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="wrap flex">
+        <div class="brand flex">
+          <svg xmlns="http://www.w3.org/2000/svg" width="39" height="39" viewBox="0 0 1254 1254">
+            <title>STALZONE Market</title>
+            <path
+              fill="#994ffe"
+              d="M627 59 362 307 182 773 93 859 385 1053 335 841 228 743 365 554 627 307Z"
+            />
+            <path
+              fill="#c296ff"
+              d="M627 59 892 307 1072 773 1161 859 869 1053 919 841 1026 743 889 554 627 307Z"
+            />
+            <path
+              fill="#ece1ff"
+              d="M587 391H667V534H869L889 554 666 627 644 932 627 994 610 932 588 627 365 554 385 534H587Z"
+            />
+            <path
+              fill="#994ffe"
+              d="M374 619 464 684 504 924 399 855 361 878Z M880 619 790 684 750 924 855 855 893 878Z"
+            />
+            <path fill="#9036ff" d="M444 926 627 1053 810 926V1015L627 1195 444 1015Z" /></svg
+          ><strong>STALZONE</strong>
+        </div>
+        <nav id="nav" class="flex"></nav>
+        <div class="flex account">
+          <button id="budget" onclick="settings()"></button
+          ><button
+            class="square"
+            id="settings"
+            title="Настройки"
+            aria-label="Настройки"
+            onclick="settings()"
+          ></button>
+        </div>
+      </div>
+    </header>
+    <main id="main" class="wrap">Загружаем рынок…</main>
+    <footer class="wrap flex">
+      <span>STALZONE Market</span><button onclick="guide()">Методика и источники</button
+      ><button id="leave" onclick="window.ipc.postMessage('return-to-launcher')">В лаунчер ↗</button
+      ><span id="appVersion"></span>
+    </footer>
+    <dialog id="modal"></dialog>
+    <div id="toast" role="status"></div>
+    <script src="market.js"></script>
+    <script src="items.js"></script>
+    <script src="catalog.js"></script>
+    <script src="app.js"></script>
+    <script src="engine.js"></script>
+    <script src="gear.js"></script>
+    <script src="quotes.js"></script>
+    <script src="mobile.js"></script>
+    <script>
+      document.getElementById('leave').hidden = !window.ipc;
+      document.getElementById('appVersion').textContent = window.marketVersion || '';
+      start();
+      if (window.ipc && document.querySelector('#nav button') && document.querySelector('#main > *')) {
+        window.ipc.postMessage('market-ready');
+      }
+    </script>
+  </body>
+</html>
