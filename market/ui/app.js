@@ -66,8 +66,51 @@ function toast(t) {
   $('toast').style.display = 'block';
   tm = setTimeout(() => ($('toast').style.display = 'none'), 4400);
 }
+function motion(node, frames, duration = 175) {
+  if (node?.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+    node.animate(frames, { duration, easing: 'cubic-bezier(.22,.75,.3,1)' });
+}
+function reveal(node) {
+  motion(node, [
+    { opacity: 0.45, transform: 'translateY(5px)' },
+    { opacity: 1, transform: 'translateY(0)' },
+  ]);
+}
+function graphTransition() {
+  motion(
+    $('graph')?.querySelector('svg') || document.querySelector('.depth'),
+    [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }],
+    300,
+  );
+}
+function setPeriod(value) {
+  if (value === period) return;
+  period = value;
+  chart();
+  graphTransition();
+}
 function start() {
   $('settings').innerHTML = icon('settings', 21);
+  document.addEventListener('keydown', (e) => {
+    if (
+      tab ||
+      modal.open ||
+      e.key !== '/' ||
+      e.ctrlKey ||
+      e.altKey ||
+      e.metaKey ||
+      e.target.matches('input,select,textarea')
+    )
+      return;
+    e.preventDefault();
+    $('query').focus();
+    $('query').select();
+  });
+  modal.addEventListener('click', (e) => {
+    if (e.target !== modal) return;
+    const r = modal.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) modal.close();
+  });
   render();
   mobileStart();
   setInterval(() => {
@@ -81,8 +124,18 @@ function start() {
   }, 60000);
 }
 function nav(n) {
+  const previous = tab;
   tab = n;
   render();
+  if (n !== previous)
+    motion(
+      main,
+      [
+        { opacity: 0.4, transform: 'translateX(' + Math.sign(n - previous) * 9 + 'px)' },
+        { opacity: 1, transform: 'none' },
+      ],
+      210,
+    );
   if (!tab) sync(true);
   window.scrollTo(0, 0);
 }
@@ -114,23 +167,41 @@ function pointPath(vals, w, h, top = 0, x = 0) {
     top + h * (span ? 1 - (v - l) / span : 0.5),
   ]);
 }
-const path = (pts) =>
-  pts.map(([x, y], i) => (i ? 'L' : 'M') + x.toFixed(2) + ' ' + y.toFixed(2)).join('');
+const path = (pts) => pts.map(([x, y], i) => (i ? 'L' : 'M') + x.toFixed(2) + ' ' + y.toFixed(2)).join('');
 let visible = [],
   pageSize = 15,
   listPages = 1;
+function toggleOverview(hide) {
+  $('insights').hidden = hide;
+  $('compact').setAttribute('aria-expanded', String(!hide));
+  $('compact').innerHTML = icon('market', 16) + (hide ? 'Показать обзор' : 'Скрыть обзор');
+  save('compact', hide);
+  if (!hide) {
+    chart();
+    reveal($('insights'));
+  }
+}
+function resetFilters() {
+  search = group = filter = order = '';
+  direction = -1;
+  onlyFav = false;
+  for (const id of ['query', 'group', 'filter', 'sortMobile']) $(id).value = '';
+  resetList();
+  $('query').focus();
+}
 function overview() {
-  main.innerHTML = `<div class="title between"><h1>Обзор аукциона</h1><div class="flex"><span class="note" id="stamp"></span><button class="btn" id="sync" onclick="sync()"></button></div></div>
-<div class="grid"><section id="chart" class="card pad"></section><section id="watch" class="card pad mist"></section></div>
-<section class="card panel" id="panel"><div class="bar between"><div class="flex"><h2>Рынок</h2><span class="chip" id="count"></span></div><div class="pair"><div class="search">${icon('search')}<input type="search" id="query" placeholder="Название или ID" aria-label="Поиск" oninput="search=this.value;resetList()"></div>
+  main.innerHTML = `<div class="title between"><h1>Аукцион</h1><div class="flex"><span class="note" id="stamp"></span><button class="btn" aria-controls="insights" id="compact" onclick="toggleOverview(!$('insights').hidden)"></button><button class="btn" id="sync"  onclick="sync()"></button></div></div>
+<div class="grid" id="insights"><section id="chart" class="card pad"></section><section id="watch" class="card pad mist"></section></div>
+<section class="card panel" id="panel"><div class="bar"><div class="search">${icon('search')}<input type="search" id="query" placeholder="Название или ID" aria-label="Поиск" oninput="search=this.value;resetList()" onkeydown="if(event.key==='Enter'&&visible.length){event.preventDefault();detail(visible[0])}" ></div>
 <select aria-label="Категория" id="group" onchange="group=this.value;resetList()"><option value="">Все категории</option>${Object.entries(
     groups,
   )
     .map(([k, v]) => `<option value="${k}">${v}</option>`)
     .join('')}</select>
-<select aria-label="Фильтр" id="filter" onchange="filter=this.value;resetList()"><option value="">Все предметы</option><option value="traded">Были сделки за 7 д</option><option value="deals">Прошли отбор</option><option value="afford">По бюджету</option><option value="grow">Растут за 7 д</option><option value="fall">Падают за 7 д</option><option value="tools">Улучшение</option></select><button class="btn" id="fav" onclick="onlyFav=!onlyFav;resetList()">${icon('star', 17)} Избранное</button></div></div>
+<select aria-label="Фильтр" id="filter" onchange="filter=this.value;resetList()"><option value="">Все предметы</option><option value="traded">Были сделки за 7 д</option><option value="deals">Прошли отбор</option><option value="afford">По бюджету</option><option value="grow">Растут за 7 д</option><option value="fall">Падают за 7 д</option><option value="tools">Улучшение</option></select><button class="btn" id="fav" onclick="onlyFav=!onlyFav;resetList()">${icon('star', 17)} Избранное</button><button class="btn" id="reset" onclick="resetFilters()">Сбросить</button></div>
 <div id="paging" class="between"></div>
 <select id="sortMobile" aria-label="Сортировка" onchange="order=this.value;direction=['ask','weekly'].includes(order)?1:-1;resetList()"><option value="">По умолчанию</option><option value="profit">По прибыли</option><option value="count">По числу сделок</option><option value="move">По росту</option><option value="weekly">По цене за неделю</option><option value="ask">По выкупу за штуку</option></select><div class="scroller" id="table"></div><div id="more" class="between"></div></section>`;
+  toggleOverview(read('compact', false));
   $('query').value = search;
   $('group').value = group;
   $('filter').value = filter;
@@ -154,6 +225,7 @@ function stamp() {
 function resetList() {
   page = 0;
   table();
+  if (document.activeElement !== $('query')) reveal($('table'));
   requestPage();
 }
 function requestPage() {
@@ -167,6 +239,7 @@ function jump(n) {
   page = Math.max(0, Math.min(listPages - 1, n));
   table();
   requestPage();
+  reveal($('table'));
   $('panel').scrollIntoView({ block: 'start' });
 }
 function toggle(id) {
@@ -177,10 +250,15 @@ function toggle(id) {
 }
 function focusItem(id) {
   chosen = id;
-  chart();
+  historyOnly = false;
+  toggleOverview(false);
   table();
   enqueue([id]);
-  $('chart').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  graphTransition();
+  $('chart').scrollIntoView({
+    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    block: 'center',
+  });
 }
 function recommend() {
   const set = [...detailed.keys()].map((id) => analyze(get(id)));
@@ -190,8 +268,7 @@ function recommend() {
       ? picks
       : set
           .filter(
-            (i) =>
-              !i.stale && i.cap > 0 && i.similar && i.sales >= cfg.min && i.other && i.risk === 'Ждать',
+            (i) => !i.stale && i.cap > 0 && i.similar && i.sales >= cfg.min && i.other && i.risk === 'Ждать',
           )
           .sort((a, b) => b.sales - a.sales)
   ).slice(0, 3);
@@ -204,8 +281,7 @@ function recommend() {
 function scanPopular() {
   const ids = market
     .filter(
-      (i) =>
-        i.idx && ['resources', 'consumables', 'ammo', 'repair', 'grenades', 'plates'].includes(i.group),
+      (i) => i.idx && ['resources', 'consumables', 'ammo', 'repair', 'grenades', 'plates'].includes(i.group),
     )
     .sort((a, b) => b.idx.count - a.idx.count)
     .slice(0, 30)
@@ -248,11 +324,11 @@ function table() {
   if (filter === 'deals')
     list = list.filter((i) => analysis(i).ok).sort((a, b) => analysis(b).stress - analysis(a).stress);
   if (filter === 'afford')
-    list = list.filter((i) => !analysis(i).stale && analysis(i).buy && analysis(i).buy <= max);
+    list = list.filter((i) => !analysis(i).offersStale && analysis(i).buy && analysis(i).buy <= max);
   if (order) {
     const value = (i) =>
       ['ask', 'profit'].includes(order)
-        ? i.q && !analysis(i).stale
+        ? i.q && !analysis(i).offersStale
           ? analysis(i)[order]
           : null
         : i.idx?.[order];
@@ -262,15 +338,21 @@ function table() {
       return x == null || y == null ? Number(x == null) - Number(y == null) : direction * (x - y);
     });
   }
+  if (key && !order) {
+    const priority = (i) =>
+      i.id === key ? 0 : fold(i.name) === key ? 1 : fold(i.name).startsWith(key) ? 2 : 3;
+    list.sort((a, b) => priority(a) - priority(b));
+  }
   listPages = Math.max(1, Math.ceil(list.length / pageSize));
   page = Math.min(page, listPages - 1);
   const part = list.slice(page * pageSize, (page + 1) * pageSize).map(analysis);
   visible = part.map((i) => i.id);
-  $('count').textContent = num(list.length);
+  $('reset').disabled = !(search || group || filter || onlyFav || order);
+  $('fav').setAttribute('aria-pressed', String(onlyFav));
   $('fav').classList.toggle('active', onlyFav);
   const buttons = `<div class="flex pager"><button class="btn" aria-label="Назад" onclick="jump(page-1)" ${page ? '' : 'disabled'}>‹</button><span>${page + 1} / ${listPages}</span><button class="btn" aria-label="Дальше" onclick="jump(page+1)" ${page + 1 < listPages ? '' : 'disabled'}>›</button></div>`;
   $('paging').innerHTML =
-    `<span class="note">${filter === 'deals' || filter === 'afford' ? 'Отбор по загруженным лотам' : 'Сводка за 7 дней · лоты загружаются по страницам'}</span>` +
+    `<span class="note"><b id="count">${list.length ? num(page * pageSize + 1) + '–' + num(page * pageSize + part.length) : '0'} из ${num(list.length)}</b> · ${filter === 'deals' || filter === 'afford' || ['ask', 'profit'].includes(order) ? 'По загруженным лотам' : 'Цены за штуку'}</span>` +
     buttons;
   $('more').innerHTML =
     listPages > 1 ? `<button class="link" onclick="jump(0)">В начало</button>` + buttons : '';
@@ -286,11 +368,36 @@ function table() {
           ([k, t]) =>
             `<th><button onclick="sortBy('${k}')">${t}${order === k ? (direction > 0 ? ' ↑' : ' ↓') : ''}</button></th>`,
         )
-        .join(
-          '',
-        )}<th>Разбор</th></tr></thead><tbody>${part.map((i) => `<tr class="${i.id === chosen ? 'select' : ''}"><td><div class="flex">${star(i.id)}<button class="item" title="Показать график" onclick="focusItem('${i.id}')">${pic(i.id)}<div><b>${esc(i.name)}</b><small>${groups[i.group]} · ${i.id}</small></div></button></div></td><td>${moneyUnit(i.idx?.weekly)}</td><td class="${color(i.idx?.move)}"><span class="value">${i.idx?.move != null ? pct(i.idx.move) : '—'}</span></td><td>${i.idx ? num(i.idx.count) : '—'}</td><td class="money">${i.stale ? '—' : moneyUnit(i.ask)}</td><td class="${i.stale || (!i.ok && i.profit > 0) ? '' : color(i.profit)}">${!i.stale && i.profit != null ? signed(i.profit) : '—'}</td><td><button class="chip ${i.ok ? 'up' : ''}" onclick="detail('${i.id}')">${batch.includes(i.id) && !i.q ? 'Загрузка…' : i.risk}</button></td></tr>`).join('')}</tbody></table>`
-    : '<div class="empty">Нет предметов по выбранным условиям.</div>';
+        .join('')}<th>Лоты</th></tr></thead><tbody>${part.map(marketRow).join('')}</tbody></table>`
+    : `<div class="empty">${onlyFav && !fav.length ? 'Нажми на звезду рядом с предметом, чтобы добавить его в избранное.' : filter === 'deals' || filter === 'afford' ? 'Среди загруженных лотов нет подходящих.' : 'По этим условиям ничего не найдено.'}<br><button class="link sp" onclick="resetFilters()">Сбросить фильтры</button></div>`;
   cardLabels();
+}
+function badge(code, text = rarityName(code)) {
+  return `<span class="grade grade-${Number.isInteger(code) && rarities[code] ? code : 'unknown'}">${esc(text)}</span>`;
+}
+function itemRank(i) {
+  return i.rank && ranks[i.rank]
+    ? badge(['', 'NEWBIE', 'STALKER', 'VETERAN', 'MASTER', 'LEGEND'].indexOf(i.rank), ranks[i.rank])
+    : '';
+}
+function offerLabel(i) {
+  if (!i.restricted || !i.selected) return '';
+  const o = i.selected;
+  if (o[4] == null && i.group !== 'artefacts') return o[5] > 0 ? '+' + o[5] : '';
+  return badge(o[4], rarityName(o[4]) + (o[5] != null ? ' +' + o[5] : ''));
+}
+function marketRow(i) {
+  const loading = batch.includes(i.id) || pending.includes(i.id);
+  const hasOffer = !i.offersStale && i.buy;
+  const state = loading ? 'Загрузка…' : i.offersStale ? i.risk : i.restricted && i.buy ? 'Варианты' : i.risk;
+  const profit = !i.stale && i.profit != null;
+  return `<tr class="${i.id === chosen ? 'select' : ''}"><td><div class="flex">${star(i.id)}<button class="item" title="Открыть лоты" onclick="detail('${i.id}')">${pic(i.id)}<div><b>${esc(i.name)}</b><small>${groups[i.group]} · ${i.id} ${itemRank(i)}</small></div></button></div></td>
+  <td>${moneyUnit(i.idx?.weekly)}</td>
+  <td class="${color(i.idx?.move)}"><span class="value">${i.idx?.move != null ? pct(i.idx.move) : '—'}</span></td>
+  <td>${i.idx ? num(i.idx.count) : '—'}</td>
+  <td><button class="askPrice" onclick="detail('${i.id}')"><b>${hasOffer ? moneyUnit(i.ask) : '—'}</b><small>${hasOffer ? offerLabel(i) || (i.amount > 1 ? num(i.amount) + ' шт. · ' + rub(i.buy) : '') : ''}</small></button></td>
+  <td class="${profit && (i.ok || i.profit < 0) ? color(i.profit) : ''}">${profit ? signed(i.profit) : '—'}</td>
+  <td><div class="actions"><button class="chip ${i.ok ? 'up' : ''}" onclick="detail('${i.id}')">${state}</button><button class="square" title="Показать график" aria-label="График · ${esc(i.name)}" onclick="focusItem('${i.id}')">${icon('market', 16)}</button></div></td></tr>`;
 }
 function chooseMarket(calc = false) {
   popup(
@@ -314,24 +421,50 @@ function chooseMarket(calc = false) {
   $('pick').focus();
 }
 
+let historyOnly = false;
+function priceLevels(i, historyLabel) {
+  const levels = i.variants.filter((o) => o[4] === i.selected[4]).sort((a, b) => a[5] - b[5]);
+  const top = Math.max(...levels.map((o) => o[0] / o[1]));
+  $('chart').innerHTML =
+    `<div class="between"><div class="flex">${pic(i.id, 'leadpic')}<div><button onclick="chooseMarket()"><h3>${esc(i.name)}</h3>${icon('down', 16)}</button><div class="dim">Минимальный выкуп · ${offerLabel(i)}</div></div></div>${star(i.id)}</div>
+  <div class="flex sp"><span class="big">${moneyUnit(i.ask)}</span><button class="btn chartLots" onclick="detail('${i.id}')">Лоты</button></div>
+  <div class="depth">${levels.map((o) => `<button aria-pressed="${o === i.selected}" onclick="variants.set('${i.id}','${variant(o)}');chart();table();reveal(document.querySelector('#chart .big'))"><span>${o[5] == null ? '—' : '+' + o[5]}</span><span class="track"><span style="width:${(100 * o[0]) / o[1] / top}%"></span></span><b>${moneyUnit(o[0] / o[1])}</b></button>`).join('')}</div>
+  <div class="dim">Цены по заточке. Для выбранного варианта нет отдельной истории.</div>
+  ${i.series.length ? `<button class="link sourceHistory" onclick="historyOnly=true;chart()">${historyLabel} →</button>` : ''}`;
+}
 function chart() {
+  if ($('insights').hidden) return;
   const i = analyze(get(chosen)),
     s = i.series,
     vals = s.map((e) => e[1]),
     last = s.at(-1),
     delta = i.trend;
-  let labelText = i.q?.cell
-    ? 'Q' + Number(i.q.cell.qlt) + ' · уровни ' + esc(i.q.cell.bucket)
-    : i.restricted
-      ? 'Общий график вариантов'
-      : 'Медиана за штуку';
+  const cell = i.q?.cell,
+    quality = i.q?.chartQuality ?? cell?.qlt;
+  const bucket = String(cell?.bucket ?? '').match(/^([0-9]+)(?:-([0-9]+))?$/);
+  let labelText =
+    quality != null
+      ? 'История · ' +
+        badge(quality) +
+        (bucket ? ' · +' + bucket[1] + (bucket[2] ? '…+' + bucket[2] : '') : '')
+      : i.restricted
+        ? 'История всех вариантов'
+        : 'Медиана за штуку';
   if (i.q && i.stale) labelText += ' · архив';
+  const differs =
+    i.selected &&
+    quality != null &&
+    (i.selected[4] !== quality ||
+      (bucket && (i.selected[5] < +bucket[1] || i.selected[5] > +(bucket[2] ?? bucket[1]))));
+  if (differs && !i.offersStale && !historyOnly) return priceLevels(i, labelText);
+  if (differs && !i.offersStale)
+    labelText += `<div><button class="link" onclick="historyOnly=false;chart()">← Выкуп · ${offerLabel(i)}</button></div>`;
   $('chart').innerHTML =
-    `<div class="between"><div class="flex">${pic(i.id, 'leadpic')}<div><button onclick="chooseMarket()"><h3>${esc(i.name)}</h3>${icon('down', 16)}</button><div class="dim">${labelText}</div></div></div><div class="seg">${['day', 'week', 'month'].map((k, j) => `<button onclick="period='${k}';chart();table()" class="${period === k ? 'on' : ''}">${['24 ч', '7 д', '30 д'][j]}</button>`).join('')}</div></div><div class="flex" style="margin:15px 0 6px"><span class="big">${last ? moneyUnit(last[1]) : '—'}</span><span class="chip ${color(delta)}">${delta == null ? '—' : pct(delta)}</span>${star(chosen)}</div><div class="chart" id="graph"></div>`;
+    `<div class="between"><div class="flex">${pic(i.id, 'leadpic')}<div><button onclick="chooseMarket()"><h3>${esc(i.name)}</h3>${icon('down', 16)}</button><div class="dim">${labelText}</div></div></div><div class="seg">${['day', 'week', 'month'].map((k, j) => `<button onclick="setPeriod('${k}')" class="${period === k ? 'on' : ''}">${['24 ч', '7 д', '30 д'][j]}</button>`).join('')}</div></div><div class="flex" style="margin:15px 0 6px"><span class="big">${last ? moneyUnit(last[1]) : '—'}</span><span class="chip ${color(delta)}">${delta == null ? '—' : pct(delta)}</span>${star(chosen)}<button class="btn chartLots" onclick="detail('${i.id}')">Лоты</button></div><div class="chart" id="graph"></div>`;
 
   if (!s.length) {
     $('graph').innerHTML =
-      `<div class="empty">${pending.includes(i.id) || batch.includes(i.id) ? 'Загружаю график…' : 'Нет данных за завершённые интервалы.'}<br><button class="link sp" onclick="detail('${i.id}')">Открыть карточку</button></div>`;
+      `<div class="empty">${pending.includes(i.id) || batch.includes(i.id) ? 'Загружаю график…' : failed.has(i.id) ? 'Не удалось загрузить историю.' : i.q?.absent ? 'Предмет вне аукциона.' : 'Нет завершённых сделок за период.'}<br><button class="link sp" onclick="detail('${i.id}')">Открыть карточку</button></div>`;
     return;
   }
   const g = $('graph'),
@@ -346,9 +479,7 @@ function chart() {
 
   const times = s.map((p) => Date.parse(p[0])),
     duration = times.at(-1) - times[0];
-  pts.forEach(
-    (v, j) => (v[0] = duration ? l + ((r - l) * (times[j] - times[0])) / duration : (r + l) / 2),
-  );
+  pts.forEach((v, j) => (v[0] = duration ? l + ((r - l) * (times[j] - times[0])) / duration : (r + l) / 2));
   const line = path(pts);
   const label = (t) =>
     period === 'day'
@@ -361,8 +492,8 @@ function chart() {
           .toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', timeZone: 'Europe/Moscow' })
           .replace('.', '');
   g.innerHTML = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><defs><linearGradient id="wash" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#a66cff" stop-opacity=".24"/><stop offset="1" stop-color="#a66cff" stop-opacity="0"/></linearGradient></defs>
- ${[0, 1, 2, 3, 4].map((j) => `<path d="M${l} ${9 + j * 38.25}H${r}" stroke="#383044" stroke-dasharray="4 5"/><text x="${w}" y="${13 + j * 38.25}" text-anchor="end">${num(max - ((max - min) * j) / 4, max < 1000 ? 1 : 0)}</text>`).join('')}
- <path fill="url(#wash)" d="${line} L${r} ${b + 6} H${l}Z"/><path d="${line}" fill="none" stroke="#b989ff" stroke-linejoin="round" stroke-width="2.6"/>
+ ${(max === min ? [2] : [0, 1, 2, 3, 4]).map((j) => `<path d="M${l} ${9 + j * 38.25}H${r}" stroke="#383044" stroke-dasharray="4 5"/><text x="${w}" y="${13 + j * 38.25}" text-anchor="end">${num(max - ((max - min) * j) / 4, max < 1000 ? 1 : 0)}</text>`).join('')}
+ ${s.length > 1 ? `<path fill="url(#wash)" d="${line} L${r} ${b + 6} H${l}Z"/>` : ''}<path d="${line}" fill="none" stroke="#b989ff" stroke-linejoin="round" stroke-width="2.6"/>
  ${(s.length === 1 ? [2] : s.length < 5 ? [0, 4] : w < 410 ? [0, 2, 4] : [0, 1, 2, 3, 4])
    .map((j) => {
      let k = Math.round(((s.length - 1) * j) / 4);
@@ -370,11 +501,27 @@ function chart() {
    })
    .join('')}
  <circle cx="${pts.at(-1)[0]}" cy="${pts.at(-1)[1]}" r="8" fill="#b989ff40"/><circle cx="${pts.at(-1)[0]}" cy="${pts.at(-1)[1]}" r="4" fill="#b989ff"/><g id="mark"></g></svg><div class="tip" id="tip" hidden></div>`;
+  let pointIndex = s.length - 1;
+  g.tabIndex = 0;
+  g.setAttribute('aria-label', 'История цен. Используй стрелки влево и вправо, чтобы посмотреть сделки.');
+  g.onkeydown = (e) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    pointIndex =
+      e.key === 'Home'
+        ? 0
+        : e.key === 'End'
+          ? s.length - 1
+          : Math.max(0, Math.min(s.length - 1, pointIndex + (e.key === 'ArrowRight' ? 1 : -1)));
+    const rect = g.getBoundingClientRect();
+    g.onpointermove({ clientX: rect.left + (pts[pointIndex][0] * rect.width) / w });
+  };
   g.onpointermove = (e) => {
     let px = ((e.clientX - g.getBoundingClientRect().left) * w) / g.getBoundingClientRect().width,
       k = pts.reduce((a, p, j) => (Math.abs(p[0] - px) < Math.abs(pts[a][0] - px) ? j : a), 0),
       [x, y] = pts[k],
       v = s[k];
+    pointIndex = k;
     $('mark').innerHTML =
       `<path d="M${x} 3V${b}" stroke="#beaed6" stroke-dasharray="3 4"/><circle cx="${x}" cy="${y}" r="5" fill="#c6a0ff"/>`;
     let t = $('tip');
@@ -385,7 +532,7 @@ function chart() {
   g.onpointercancel = () => {
     if ($('tip')) $('tip').hidden = true;
   };
-  g.onpointerleave = () => {
+  g.onblur = g.onpointerleave = () => {
     $('mark').innerHTML = '';
     $('tip').hidden = true;
   };
@@ -396,7 +543,17 @@ window.onresize = () => {
 function popup(title, body, wide = false) {
   modal.className = wide ? 'wide' : '';
   modal.innerHTML = `<div class="between"><h2>${title}</h2><button class="square" title="Закрыть" onclick="modal.close()">${icon('x', 22)}</button></div><div class="sp">${body}</div>`;
-  if (!modal.open) modal.showModal();
+  if (!modal.open) {
+    modal.showModal();
+    motion(
+      modal,
+      [
+        { opacity: 0, transform: 'translateY(9px) scale(.985)' },
+        { opacity: 1, transform: 'none' },
+      ],
+      190,
+    );
+  }
   modal.scrollTop = 0;
 }
 function field(key, label, val, min = 0, max = 1e11, step = 1) {
@@ -423,39 +580,90 @@ function settings() {
   };
 }
 const title = (t, extra = '') => `<div class="between title"><h1>${t}</h1>${extra}</div>`;
+function chooseVariant(id, key) {
+  if (chosen === id) historyOnly = false;
+  variants.set(id, key);
+  detail(id, false);
+  reveal(document.querySelector('.buyBox'));
+  table();
+  if (chosen === id) chart();
+}
+function variantPicker(i) {
+  if (!i.restricted || !i.variants.length) return '';
+  const choices = new Map();
+  for (const o of i.variants) if (!choices.has(o[4])) choices.set(o[4], o);
+  const levels = i.variants.filter((o) => i.selected && o[4] === i.selected[4]).sort((a, b) => a[5] - b[5]);
+  const showGrade = i.group === 'artefacts' || !choices.has(null) || choices.size > 1;
+  return `<section class="variants">
+  ${!i.selected ? '<div class="note">Выбранный вариант закончился. Выбери другой.</div>' : ''}
+  ${
+    showGrade
+      ? `<h3>Редкость</h3><div class="rarities">${[...choices.values()]
+          .sort((a, b) => (a[4] ?? 999) - (b[4] ?? 999))
+          .map(
+            (o) =>
+              `<button aria-pressed="${i.selected?.[4] === o[4]}" onclick="chooseVariant('${i.id}','${variant(o)}')">${badge(o[4])}<small>от ${moneyUnit(o[0] / o[1])}</small></button>`,
+          )
+          .join('')}</div>`
+      : ''
+  }
+  ${levels.length || !showGrade ? `<label class="field">Заточка и минимальный выкуп за штуку<select id="level" onchange="chooseVariant('${i.id}',this.value)">${!i.selected ? '<option disabled selected>Выбери уровень</option>' : ''}${(showGrade ? levels : i.variants).map((o) => `<option value="${variant(o)}" ${o === i.selected ? 'selected' : ''}>${o[5] == null ? 'Уровень неизвестен' : '+' + o[5]} · ${moneyUnit(o[0] / o[1])}</option>`).join('')}</select></label>` : ''}
+  </section>`;
+}
+function updateDetail(id) {
+  enqueue([id], true);
+  if (batch.includes(id) || pending.includes(id)) $('quoteStatus').textContent = 'Обновляю лоты…';
+}
 function detail(id, refresh = true) {
   selectedDetail = id;
   if (refresh) enqueue([id]);
   let i = analyze(get(id)),
     q = i.q,
     ready = q && !q.absent;
+  const waiting = batch.includes(id) || pending.includes(id);
   const desc = !ready
-    ? failed.has(id)
-      ? 'Источник не ответил. Повтори через минуту.'
-      : batch.includes(id) || pending.includes(id)
-        ? 'Запрашиваю лоты…'
+    ? waiting && !successes.has(id)
+      ? 'Запрашиваю лоты…'
+      : failed.has(id)
+        ? 'Источник не ответил. Повтори через минуту.'
         : 'У источника нет сводки по этому предмету.'
-    : i.stale
-      ? 'Данные устарели или время сканирования неизвестно. Сверь цену в игре.'
-      : i.ok
-        ? 'Сравни выкуп и количество в игре перед покупкой.'
-        : i.risk;
+    : i.offersStale
+      ? 'Архив лотов. Обнови цены перед покупкой.'
+      : !i.buy
+        ? 'Нет активных лотов с выкупом для этого варианта.'
+        : i.restricted
+          ? 'Сверь свойства в игре. Автоподбор для вариантов отключён.'
+          : i.stale
+            ? 'История устарела. Прогноз временно недоступен.'
+            : i.risk;
+  const position = refresh ? 0 : modal.scrollTop;
+  const expanded = !refresh && $('allOffers')?.open;
   popup(
     esc(i.name),
-    `<div id="quoteDetail" class="flex">${pic(id, 'leadpic')}<div><h3>${i.ok ? i.risk : groups[i.group] + ' · ' + id}</h3><div class="note">${desc}</div></div></div>
- ${line('Цена за 7 д · все варианты', moneyUnit(i.idx?.weekly))}${line('Сделок за 7 д', i.idx ? num(i.idx.count) : '—')}
+    `<div id="quoteDetail" class="flex">${pic(id, 'leadpic')}<div><div>${groups[i.group]} · ${id} ${itemRank(i)}</div><div class="note" role="status" id="quoteStatus">${desc}</div></div></div>
+ ${variantPicker(i)}
+ ${i.buy ? `<div class="buyBox"><div><small>${i.offersStale ? 'Архив · ' : ''}Выкуп · ${num(i.amount)} шт.</small><b>${rub(i.buy)}</b></div><div class="right">${offerLabel(i)}<div>${moneyUnit(i.ask)} / шт.</div></div></div>` : ''}
+ <div class="lotActions"><button class="btn" onclick="modal.close();focusItem('${id}')">График</button><button class="btn" onclick="updateDetail('${id}')">Обновить</button><button class="primary" onclick="modal.close();openCalc('${id}')">В калькулятор</button></div>
+ ${
+   i.buy
+     ? `<details id="allOffers" ${expanded ? 'open' : ''}><summary>Лоты по цене за штуку · ${num(i.active.reduce((n, o) => n + o[3], 0))}</summary><div class="offers">${i.active
+         .map((o) =>
+           line(
+             num(o[1]) + ' шт. × ' + num(o[3]) + ' лот.',
+             rub(o[0]) + ' · ' + moneyUnit(o[0] / o[1]) + '/шт.',
+           ),
+         )
+         .join('')}</div></details>`
+     : ''
+ }
+ ${line('Цена за 7 д' + (i.restricted ? ' · все варианты' : ''), moneyUnit(i.idx?.weekly))}${line('Сделок за 7 д', i.idx ? num(i.idx.count) : '—')}
  ${
    ready
      ? `${line('Сводка лотов', dt(q.loaded) + ' МСК')}${line('Сканирование сделок', Date.parse(q.scan) ? dt(q.scan) + ' МСК' : '—')}
- ${
-   i.restricted
-     ? `<p>История может объединять варианты. Уточни качество, заточку и свойства в игре. Автоподбор отключён.</p>
- ${i.selected ? `<label class="field">Качество источника и заточка<select onchange="variants.set('${id}',this.value);detail('${id}',false);table()">${i.variants.map((o) => `<option value="${variant(o)}" ${o === i.selected ? 'selected' : ''}>${variantTitle(o)}</option>`).join('')}</select></label>` : ''}`
-     : `${line('Сделок за 24 часа', i.sales ? num(i.sales) : '—')}${line('Медианы за сутки / неделю', moneyUnit(i.median) + ' / ' + moneyUnit(i.weekPrice))}`
- }
+ ${i.restricted ? '' : `${line('Сделок за 24 часа', i.sales ? num(i.sales) : '—')}${line('Медианы за сутки / неделю', moneyUnit(i.median) + ' / ' + moneyUnit(i.weekPrice))}`}
  ${
    i.buy
-     ? `<div class="divider"></div><h3>${num(i.amount)} шт. · ${moneyUnit(i.ask)} за штуку</h3>${line('Выкуп всей пачки', rub(i.buy))}${line('Окончание лота', dt(i.o[2]) + ' МСК')}
+     ? `${line('Окончание лота', dt(i.o[2]) + ' МСК')}
  ${
    i.profit != null && !i.stale
      ? `${line('Ориентир по сделкам за шт.', moneyUnit(i.base))}${line('Другой лот за шт.', i.other ? moneyUnit(i.other[0] / i.other[1]) : 'Нет')}
@@ -467,21 +675,13 @@ function detail(id, refresh = true) {
  ${line('Предел выкупа с учётом бюджета', rub(i.cap))}`
      : ''
  }
- <details class="sp"><summary>Лоты по возрастанию цены за штуку</summary>${i.active
-   .slice(0, 12)
-   .map((o) =>
-     line(
-       num(o[1]) + ' шт. × ' + num(o[3]) + ' лот.',
-       rub(o[0]) + ' · ' + moneyUnit(o[0] / o[1]) + '/шт.',
-     ),
-   )
-   .join('')}</details>`
+ `
      : ''
  }`
      : ''
- }
- <div class="pair sp"><button class="btn" onclick="modal.close();focusItem('${id}')">График</button><button class="btn" onclick="enqueue(['${id}'],true)">Обновить</button><button class="primary" onclick="modal.close();openCalc('${id}')">В калькулятор</button></div>`,
+ }`,
   );
+  modal.scrollTop = position;
 }
 let calcId = '7l127',
   recalculate;
@@ -500,7 +700,7 @@ function calculator() {
     `<div class="grid build" style="grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr))"><div class="card pad"><form class="stack" id="calc">
  <button class="item" type="button" onclick="chooseMarket(true)">${pic(i.id, 'leadpic')} Выбрать предмет ${icon('down')}</button>
  <label class="field">Название<input id="custom" required maxlength="150" value="${esc(i.name + (i.restricted && i.selected ? ' · ' + variantTitle(i.selected) : ''))}"></label>
- <div class="two">${field('qty', 'Штук в пачке', i.buy && !i.stale ? i.amount : 1, 1, 1e6)}${field('cost', 'Выкуп всей пачки, ₽', (!i.stale && i.buy) || '', 1)}</div>
+ <div class="two">${field('qty', 'Штук в пачке', i.buy && !i.offersStale ? i.amount : 1, 1, 1e6)}${field('cost', 'Выкуп всей пачки, ₽', (!i.offersStale && i.buy) || '', 1)}</div>
  <div class="two">${field('extra', 'Расходы на покупку, ₽', 0)}${field('total', 'Продажа всей пачки, ₽', sum, 1, 1e12)}</div>
  <details><summary>Рассчитать продажу по цене за штуку</summary>
  <div class="pair sp"><label class="field">Цена за 1 шт., ₽<input type="number" step="0.01" min="0.01" max="1000000000" inputmode="decimal" id="unit"></label><button class="btn" type="button" id="unitApply">Применить</button></div><p>Общая сумма округлится вниз. После изменения количества нажми «Применить» ещё раз.</p></details>
@@ -598,23 +798,31 @@ function explain() {
 <p>Из выручки вычитаем комиссию с округлением вверх. Порог затрат учитывает цель по доходности и минимум 1 ₽ прибыли в худшем из двух сценариев — падение по настройке или нижний 20-й процентиль дневных медиан за 14 дней. Личные расходы добавь в «Перекупе».</p>
 <p>Нужны свежие лоты (30 мин), сканирование сделок за 2 часа, хотя бы четыре дня с 3+ сделками за неделю и последняя такая точка за два дня. Пропускаем падение цены от 12%, спрос ниже половины обычного, недостаток сделок, отсутствие конкурента и лоты с остатком менее двух минут. Кандидаты сортируются по прибыли в стресс-сценарии. Это оценка, срок продажи и прибыль неизвестны.</p>
 <p>Иконки и параметры © EXBO-Studio, stalzone-database. Изображения уменьшены и преобразованы в WebP. Независимый инструмент.</p><button class="link" onclick="licenseInfo()">Лицензия Apache 2.0</button>
-${window.marketVersion ? `<button class="link" onclick="showLicense(false)">Условия использования STALZONE Market</button>
-<button class="link" onclick="showLicense(true)">Сторонние компоненты</button>` : ''}
+${
+  window.marketVersion
+    ? `<button class="link" onclick="showLicense(false)">Условия использования STALZONE Market</button>
+<button class="link" onclick="showLicense(true)">Сторонние компоненты</button>`
+    : ''
+}
 </div>`;
 }
 
 async function showLicense(thirdParty) {
   const title = thirdParty ? 'Сторонние компоненты' : 'Условия использования STALZONE Market';
   const file = thirdParty ? 'THIRD-PARTY-NOTICES.txt' : 'LICENSE.txt';
-  popup(title, '<pre id="licenseText" style="white-space:pre-wrap;overflow-wrap:anywhere">Загрузка…</pre>', true);
+  popup(
+    title,
+    '<pre id="licenseText" style="white-space:pre-wrap;overflow-wrap:anywhere">Загрузка…</pre>',
+    true,
+  );
   const target = $('licenseText');
   try {
     const response = await fetch(file);
     if (!response.ok) throw new Error();
     target.textContent = await response.text();
   } catch {
-    target.textContent = 'Не удалось прочитать документ. Открой файл ' +
-      (thirdParty ? file : 'LICENSE') + ' в папке установки.';
+    target.textContent =
+      'Не удалось прочитать документ. Открой файл ' + (thirdParty ? file : 'LICENSE') + ' в папке установки.';
   }
 }
 

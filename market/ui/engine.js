@@ -39,12 +39,24 @@ const fold = (s) =>
     .toLowerCase()
     .replaceAll('ё', 'е')
     .replace(/[^a-zа-я0-9]/g, '');
-const market = catalog.map(([id, n, group, en, listed, img, alt]) => ({
+const ranks = {
+  NEWBIE: 'Новичок',
+  STALKER: 'Сталкер',
+  VETERAN: 'Ветеран',
+  MASTER: 'Мастер',
+  LEGEND: 'Легенда',
+};
+const rarities = ['Обычный', 'Необычный', 'Особый', 'Редкий', 'Исключительный', 'Легендарный', 'Уникальный'];
+function rarityName(code) {
+  return (Number.isInteger(code) && rarities[code]) || 'Редкость неизвестна';
+}
+const market = catalog.map(([id, n, group, en, listed, img, alt, rank]) => ({
     id,
     name: n.startsWith('item.') ? 'Без названия · ' + id : n,
     group,
     img,
     listed,
+    rank,
     keys: fold([id, n, en, alt].join(' ')),
   })),
   byID = new Map(market.map((i) => [i.id, i])),
@@ -96,8 +108,7 @@ market.sort(
     (b.idx?.count || 0) - (a.idx?.count || 0) ||
     a.name.localeCompare(b.name, 'ru'),
 );
-const ratio = (x, p, d, up = false) =>
-  Number((BigInt(x) * BigInt(p) + BigInt(up ? d - 1 : 0)) / BigInt(d));
+const ratio = (x, p, d, up = false) => Number((BigInt(x) * BigInt(p) + BigInt(up ? d - 1 : 0)) / BigInt(d));
 const bp = (r) => Math.round(r * 100);
 const fee = (sum, rate = cfg.fee) => ratio(sum, bp(rate), 10000, true),
   net = (sum, rate) => sum - fee(sum, rate),
@@ -172,7 +183,10 @@ function variant(o) {
   return (o[4] ?? '-') + '/' + (o[5] ?? '-');
 }
 function variantTitle(o) {
-  return (o[4] != null ? 'Q' + o[4] + ' · ' : '') + (o[5] != null ? '+' + o[5] : 'Уровень неизвестен');
+  return (
+    [o[4] != null ? rarityName(o[4]) : '', o[5] != null ? '+' + o[5] : ''].filter(Boolean).join(' · ') ||
+    'Без уточнения'
+  );
 }
 const fresh = (time, ttl, now) => Number.isFinite(time) && now - time <= ttl && time <= now + 60000;
 function analyze(i, now = Date.now(), budget = account().max) {
@@ -185,6 +199,7 @@ function analyze(i, now = Date.now(), budget = account().max) {
       buy: 0,
       profit: null,
       stale: true,
+      offersStale: true,
       ok: false,
       cap: null,
       ask: null,
@@ -194,8 +209,8 @@ function analyze(i, now = Date.now(), budget = account().max) {
     };
   if (!q) return x;
   if (q.absent) return { ...x, risk: 'Вне сводки' };
-  const stale =
-    !fresh(q.loaded, 1800000, now) || !fresh(Date.parse(q.scan), 7200000, now) || failed.has(i.id);
+  const offersStale = !fresh(q.loaded, 1800000, now) || failed.has(i.id);
+  const stale = offersStale || !fresh(Date.parse(q.scan), 7200000, now);
   const series = finished(q, period),
     weekly = finished(q, 'week'),
     history = finished(q, 'month').filter((p) => Date.parse(p[0]) >= midnight(q.loaded) - 14 * dayMs);
@@ -204,20 +219,24 @@ function analyze(i, now = Date.now(), budget = account().max) {
     last = reliable.at(-1),
     weekMove = trendOf(reliable);
   const active = q.offers.filter((o) => o[2] > now);
-  const types = [...new Map(active.map((o) => [variant(o), o])).values()];
-  const selected = types.find((o) => variant(o) === variants.get(i.id)) || types[0];
+  const first = new Map();
+  for (const offer of active) if (!first.has(variant(offer))) first.set(variant(offer), offer);
+  const types = [...first.values()];
+  const wanted = variants.get(i.id);
+  const selected = wanted ? first.get(wanted) : types[0];
   const restricted =
     q.kind !== 'general' ||
     q.cell != null ||
     ['weapons', 'armor', 'artefacts', 'storage', 'devices'].includes(i.group) ||
     q.offers.some((o) => o[4] != null || o[5] > 0);
-  const lots = restricted ? active.filter((o) => variant(o) === variant(selected)) : active;
+  const lots = restricted ? active.filter((o) => selected && variant(o) === variant(selected)) : active;
   Object.assign(x, {
     series,
     trend: trendOf(series),
     sales: q.sales,
     weekMove,
     stale,
+    offersStale,
     restricted,
     selected,
     variants: types,
@@ -225,10 +244,12 @@ function analyze(i, now = Date.now(), budget = account().max) {
     median: q.median,
     weekPrice: q.weekPrice,
   });
-  if (!lots.length) return { ...x, risk: 'Нет выкупа' };
+  if (!lots.length) return { ...x, risk: wanted ? 'Вариант продан или снят' : 'Нет выкупа' };
   let best = lots.find((o) => o[0] <= budget) || lots[0];
   Object.assign(x, { amount: best[1], buy: best[0], ask: best[0] / best[1], o: best });
+  if (offersStale) return { ...x, risk: failed.has(i.id) ? 'Сбой загрузки' : 'Старая цена' };
   if (restricted) return { ...x, risk: 'Сверить вариант' };
+  if (stale) return { ...x, risk: 'Старая история' };
   if (
     !q.median ||
     !q.weekPrice ||
@@ -302,8 +323,7 @@ function analyze(i, now = Date.now(), budget = account().max) {
       similar: comparable.length,
       recentMedian,
     };
-    if (!picked || rank > picked.rank || (rank === picked.rank && stress > picked.stress))
-      picked = candidate;
+    if (!picked || rank > picked.rank || (rank === picked.rank && stress > picked.stress)) picked = candidate;
   }
   return picked ? { ...x, ...picked } : { ...x, risk: 'Нет запаса' };
 }

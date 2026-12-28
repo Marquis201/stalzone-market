@@ -50,7 +50,7 @@ pub struct Offer {
     digest: String,
     size: u64,
 }
-fn fetch(url: &str, max: u64) -> Res<Vec<u8>> {
+fn fetch(url: &str, max: u64, mut progress: impl FnMut(u64)) -> Res<Vec<u8>> {
     #[cfg(windows)]
     let mut cmd = Command::new(
         std::path::PathBuf::from(std::env::var_os("SystemRoot").ok_or("Windows недоступна")?)
@@ -92,13 +92,20 @@ fn fetch(url: &str, max: u64) -> Res<Vec<u8>> {
         .spawn()
         .map_err(|_| "Не найден системный curl.exe")?;
     let mut data = vec![];
-    let result = child
-        .stdout
-        .take()
-        .ok_or(error)?
-        .take(max + 1)
-        .read_to_end(&mut data);
-    if result.is_err() || data.len() as u64 > max {
+    let mut pipe = child.stdout.take().ok_or(error)?.take(max + 1);
+    let mut chunk = [0; 32768];
+    let result = loop {
+        match pipe.read(&mut chunk) {
+            Ok(0) => break true,
+            Ok(n) => {
+                data.extend_from_slice(&chunk[..n]);
+                progress(data.len() as u64);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(_) => break false,
+        }
+    };
+    if !result || data.len() as u64 > max {
         let _ = child.kill();
         let _ = child.wait();
         return Err(error.into());
@@ -153,6 +160,7 @@ pub fn check(repo: &str, current: &str) -> Res<Option<Offer>> {
     let bytes = fetch(
         &format!("https://api.github.com/repos/{repo}/releases/latest"),
         2_000_000,
+        |_| {},
     )?;
     parse(&repo, current, &bytes)
 }
@@ -167,7 +175,7 @@ impl Offer {
         }
         Ok(p)
     }
-    pub fn download(&self) -> Res<Package> {
+    pub fn download(&self, progress: impl Fn(u32)) -> Res<Package> {
         let v = &self.version;
         self.verify(fetch(
             &format!(
@@ -175,6 +183,7 @@ impl Offer {
                 self.repo
             ),
             self.size,
+            |n| progress(((n * 100 / self.size).min(100)) as u32),
         )?)
     }
 }

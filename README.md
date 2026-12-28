@@ -4,7 +4,7 @@
 
 ## Установка
 
-1. Откройте **Releases → Latest** и скачайте `StalzoneMarket-Setup.exe`. Закройте старый лаунчер и рынок. Установщик создаст ярлыки в меню «Пуск» и на рабочем столе.
+1. Откройте **Releases → Latest** и скачайте `StalzoneMarket-Setup.exe`. Закройте старый лаунчер и рынок. Выберите папку установки. Ярлык в меню «Пуск» создаётся автоматически, на рабочем столе — по желанию.
 2. Запустите **STALZONE Market** и нажмите **Открыть рынок**. Лаунчер работает автономно. Для рынка нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), для сетевых запросов используется системный `curl.exe`.
 3. Для запуска без установки распакуйте архив `StalzoneLauncher-Win64-X.Y.Z.zip` и откройте `StalzoneLauncher.exe`. Справочник по торговле и источникам данных находится в [README-RU.txt](market/README-RU.txt).
 

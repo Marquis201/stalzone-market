@@ -61,6 +61,13 @@ jobs:
           $install = Start-Process -FilePath '.\dist\StalzoneMarket-Setup.exe' -ArgumentList '/S' -Wait -PassThru
           if ($install.ExitCode -ne 0) { throw "Setup failed $($install.ExitCode)" }
           $app = "$env:LOCALAPPDATA\Programs\StalzoneMarket\StalzoneLauncher.exe"
+          $link = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'STALZONE Market.lnk'
+          $shell = New-Object -ComObject WScript.Shell
+          if (!(Test-Path $link) -or $shell.CreateShortcut($link).TargetPath -ne $app) { throw 'Incorrect desktop shortcut' }
+          $custom = Join-Path $env:RUNNER_TEMP 'Market test'
+          $install = Start-Process -FilePath '.\dist\StalzoneMarket-Setup.exe' -ArgumentList "/S /NODESKTOP /D=$custom" -Wait -PassThru
+          $app = Join-Path $custom 'StalzoneLauncher.exe'
+          if ($install.ExitCode -ne 0 -or !(Test-Path $app) -or (Test-Path $link)) { throw 'Custom installation failed' }
           $test = Start-Process -FilePath $app -ArgumentList '--self-test' -PassThru
           if (!$test.WaitForExit(30000)) {
             $test.Kill()

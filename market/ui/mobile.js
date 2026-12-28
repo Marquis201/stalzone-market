@@ -1,14 +1,16 @@
 let batch = [],
   pending = [],
-  refreshCount = 0,
+  batchTimeout,
   attempt = new Map(),
   selectedDetail = '',
   lookupTimer;
 function acceptQuote(q) {
   if (!batch.includes(q?.id) || !received(q)) return;
   successes.add(q.id);
-  refreshCount++;
+
   if (q.id === 'summary') save('index2', q);
+  if (!tab && q.id === chosen) chart();
+  if (modal.open && selectedDetail === q.id && $('quoteDetail')) detail(q.id, false);
 }
 function nativeQuote(id, p) {
   try {
@@ -24,19 +26,28 @@ function enqueue(ids, force = false) {
     return force || !fresh(t, 14 * 60000, now) || failed.has(id);
   });
   if (!next.length) {
-    if (force && !busy) toast('Эти цены уже запрашивались за последнюю минуту');
+    if (force && !busy) {
+      if (modal.open && $('quoteStatus'))
+        $('quoteStatus').textContent = 'Повторный запрос будет доступен через минуту после предыдущего.';
+      else toast('Эти цены уже запрашивались за последнюю минуту');
+    }
     return;
   }
   pending = [...new Set([...next, ...pending])].slice(0, 39);
   if (!busy) runBatch();
+  else if (!tab) syncState();
 }
 async function runBatch() {
   if (busy || document.hidden || !pending.length) return;
   batch = pending.splice(0, 3);
   busy = true;
-  refreshCount = 0;
+  batchTimeout = setTimeout(finishSync, 22000);
   syncState();
-  if (!tab) recommend();
+  if (!tab) {
+    recommend();
+    table();
+    if (batch.includes(chosen) && !get(chosen).q) chart();
+  }
   for (const id of batch) attempt.set(id, Date.now());
   if (window.webkit?.messageHandlers?.quotes) {
     window.webkit.messageHandlers.quotes.postMessage(batch);
@@ -65,12 +76,13 @@ async function runBatch() {
   finishSync();
 }
 function finishSync() {
+  clearTimeout(batchTimeout);
   for (const id of batch) if (!successes.has(id)) failed.add(id);
-  if (modal.open && selectedDetail && batch.includes(selectedDetail) && $('quoteDetail'))
-    detail(selectedDetail, false);
+  const updateOpen = modal.open && batch.includes(selectedDetail) && $('quoteDetail');
   successes.clear();
   batch = [];
   busy = false;
+  if (updateOpen) detail(selectedDetail, false);
   if (!tab) {
     syncState();
     chart();
@@ -95,8 +107,8 @@ function finishSync() {
 const successes = new Set();
 function sync(auto = false) {
   const list =
-    filter === 'deals'
-      ? [...starter, ...visible]
+    filter === 'deals' || filter === 'afford'
+      ? [...visible, ...starter]
       : visible.filter((id) => get(id).listed || get(id).idx || visible.length === 1);
   enqueue(['summary', chosen, ...list, ...fav.slice(0, 10)], !auto);
 }

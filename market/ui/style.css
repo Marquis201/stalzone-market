@@ -819,8 +819,7 @@ header {
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     border-top: 1px solid var(--line);
-    padding: 6px env(safe-area-inset-right) calc(6px + env(safe-area-inset-bottom))
-      env(safe-area-inset-left);
+    padding: 6px env(safe-area-inset-right) calc(6px + env(safe-area-inset-bottom)) env(safe-area-inset-left);
   }
   nav button {
     min-height: 53px;
@@ -1438,4 +1437,435 @@ body {
 }
 #panel .chip.up {
   color: var(--green);
+}
+#insights[hidden] {
+  display: none;
+}
+#panel .bar {
+  display: grid;
+  grid-template-columns: minmax(165px, 1.55fr) 1fr 1fr auto auto;
+  gap: 10px;
+}
+#panel .bar select,
+#panel .bar input,
+#panel .search {
+  width: 100%;
+  min-width: 0;
+}
+#panel .search input {
+  color: #f5f2fb;
+}
+#panel .search svg,
+.actions .square {
+  flex: none;
+}
+#panel .item {
+  min-width: 0;
+}
+#count {
+  color: #e8e1f3;
+  font-weight: 550;
+}
+#table .chip {
+  min-height: 34px;
+  white-space: normal;
+  line-height: 1.25;
+}
+#table .actions {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: 5px;
+}
+#table .actions .square {
+  background: #251e31;
+  border-radius: 8px;
+  color: var(--violet);
+}
+#table .askPrice {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+}
+#table .askPrice small:empty {
+  display: none;
+}
+#table .askPrice b {
+  font-weight: 550;
+}
+#table .item small {
+  font-size: 12px;
+}
+.grade {
+  font-size: 12px;
+  font-weight: 550;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.grade:before {
+  content: '';
+  background: currentColor;
+  border-radius: 50%;
+  width: 6px;
+  height: 6px;
+}
+.item .grade {
+  margin-left: 5px;
+}
+.grade-0,
+.grade-unknown {
+  color: #d8d5df;
+}
+.grade-1 {
+  color: #63dba7;
+}
+.grade-2 {
+  color: #80b7ff;
+}
+.grade-3 {
+  color: #c8a0ff;
+}
+.grade-4 {
+  color: #ff8580;
+}
+.grade-5 {
+  color: #ffc15e;
+}
+.grade-6 {
+  color: #ffe796;
+}
+#chart > .flex {
+  flex-wrap: wrap;
+}
+.chartLots {
+  margin-left: auto;
+  min-height: 34px;
+  padding: 5px 12px;
+}
+#query:focus {
+  outline: none;
+}
+.depth {
+  max-height: 166px;
+  overflow: auto;
+  margin: 8px 0 12px;
+}
+.depth button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 34px minmax(36px, 1fr) max-content;
+  gap: 12px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  align-items: center;
+  text-align: left;
+  font-size: 14px;
+  color: #c0b9cf;
+}
+.depth button[aria-pressed='true'],
+.depth button:hover {
+  background: #30253e;
+  color: #f5efff;
+}
+.depth .track,
+.depth .track span {
+  display: block;
+  height: 6px;
+  border-radius: 6px;
+  background: #393047;
+}
+.depth .track span {
+  min-width: 3px;
+  background: #9772c9;
+}
+.depth button[aria-pressed='true'] .track span {
+  background: #d7baff;
+}
+.sourceHistory {
+  margin-top: 7px;
+  flex-wrap: wrap;
+}
+@media (max-width: 590px) {
+  #chart > .between > .square {
+    top: 15px;
+  }
+}
+#modal:has(#quoteDetail) {
+  width: min(580px, 95vw);
+}
+#modal h2 {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.variants {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+.variants h3 {
+  font-size: 15px;
+}
+.rarities {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.rarities button {
+  display: grid;
+  justify-content: stretch;
+  gap: 4px;
+  padding: 10px 11px;
+  text-align: left;
+  background: #110e18;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.rarities .grade {
+  font-size: 13px;
+}
+.rarities button[aria-pressed='true'],
+.rarities button:hover {
+  border-color: #b987ff;
+  background: #2c213d;
+}
+.rarities button small {
+  color: #d6cfe1;
+}
+.buyBox,
+.lotActions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 15px 0;
+}
+.buyBox {
+  background: #251d32;
+  border: 1px solid #403252;
+  padding: 14px;
+  border-radius: 12px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.buyBox b {
+  font-size: 21px;
+  display: block;
+}
+.buyBox .grade {
+  font-size: 14px;
+}
+.lotActions {
+  flex-wrap: wrap;
+}
+.lotActions button {
+  flex: 1;
+}
+#allOffers {
+  margin-bottom: 16px;
+  font-size: 15px;
+}
+.offers {
+  max-height: 225px;
+  overflow: auto;
+  padding-right: 6px;
+}
+@media (min-width: 981px) and (max-width: 1220px) {
+  #table td,
+  #table th {
+    padding: 10px 6px;
+    font-size: 13px;
+  }
+  #table .itempic {
+    width: 35px;
+    height: 35px;
+  }
+  #table .item > div {
+    max-width: 170px;
+  }
+  #table .flex {
+    gap: 4px;
+  }
+  #table .chip {
+    font-size: 12px;
+    max-width: 104px;
+  }
+}
+@media (max-width: 980px) {
+  #panel .bar {
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+  }
+  #panel .search {
+    grid-column: span 2;
+  }
+  #panel .bar button {
+    width: 100%;
+  }
+  #table .askPrice {
+    align-items: flex-start;
+    text-align: left;
+  }
+  #table .askPrice small {
+    font-size: 12px;
+  }
+  #table .grade {
+    white-space: normal;
+  }
+  #table .actions .square {
+    width: 32px;
+    height: 40px;
+  }
+  #table .actions .chip {
+    padding: 3px 4px;
+    line-height: 1.12;
+  }
+  #table .actions {
+    justify-content: space-between;
+  }
+  #paging,
+  #more {
+    padding: 6px 0 12px;
+  }
+  .title:has(#compact) .flex {
+    flex-wrap: wrap;
+  }
+  #stamp {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 550px) {
+  .rarities {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rarities button {
+    padding: 9px 5px;
+  }
+  .rarities .grade {
+    font-size: 12px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  #quoteStatus {
+    font-size: 13px;
+  }
+  #panel .bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 0 0 10px;
+  }
+  #panel .bar select {
+    font-size: 14px;
+  }
+  #table .actions .chip {
+    font-size: 12px;
+  }
+  .lotActions button {
+    padding: 9px;
+  }
+  .lotActions .primary {
+    flex-basis: 100%;
+  }
+  .offers .line {
+    flex-wrap: wrap;
+  }
+  #chart .big {
+    font-size: 22px;
+  }
+}
+
+button:focus-visible,
+#graph:focus-visible,
+summary:focus-visible {
+  outline: 2px solid #c8a4ff;
+  outline-offset: 3px;
+}
+#table tbody tr:hover {
+  background: #251e30;
+}
+#table tbody tr.select:hover {
+  background: #2c223a;
+}
+#table .chip:hover,
+.actions button.square:hover {
+  background: #443258;
+  color: white;
+}
+@media (prefers-reduced-motion: no-preference) {
+  button,
+  .itempic,
+  .chip,
+  .track span,
+  .depth button,
+  tbody tr,
+  .search,
+  select,
+  input {
+    transition:
+      background-color 0.16s ease,
+      color 0.16s ease,
+      box-shadow 0.16s ease,
+      border-color 0.16s ease,
+      transform 0.15s ease;
+  }
+  button:active:not(:disabled) {
+    transform: scale(0.972);
+  }
+  nav button.on::after {
+    animation: nav-in 0.17s ease-out;
+  }
+  .item:hover .itempic,
+  .recommend:hover .itempic,
+  .picker button:hover .itempic {
+    transform: translateY(-2px);
+    border-color: #9c78c8;
+  }
+  .primary:hover,
+  .rarities button:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 15px #10071e33;
+  }
+  .primary:active,
+  .rarities button:active {
+    transform: translateY(0);
+  }
+  .starred svg {
+    transition: transform 0.18s ease-out;
+  }
+  .starred:hover svg {
+    transform: rotate(-12deg) scale(1.13);
+  }
+  #toast,
+  details[open] > .offers {
+    animation: slide-in 0.16s ease-out;
+  }
+  dialog[open]::backdrop {
+    animation: veil 0.18s ease-out;
+  }
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+@keyframes veil {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes nav-in {
+  from {
+    transform: scaleX(0.4);
+    opacity: 0.2;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }

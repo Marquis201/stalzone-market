@@ -9,7 +9,7 @@ use windows_sys::{
     Win32::{
         Foundation::*,
         Graphics::{Dwm::*, Gdi::*},
-        System::LibraryLoader::GetModuleHandleW,
+        System::{LibraryLoader::GetModuleHandleW, SystemInformation::GetLocalTime},
         UI::{
             Controls::{Dialogs::*, *},
             HiDpi::*,
@@ -25,6 +25,13 @@ pub const REMOTE: i32 = 102;
 pub const PICK: i32 = 103;
 pub const SETTINGS: i32 = 104;
 pub const BACK: i32 = 105;
+pub const AUTO: i32 = 106;
+pub const CLEAR: i32 = 107;
+pub const LOG: i32 = 113;
+const HEADING: i32 = 114;
+const BAR: i32 = 115;
+const FOOTER: i32 = 116;
+const RULE: i32 = 117;
 pub const HERO: i32 = 110;
 pub const STATUS: i32 = 111;
 pub const SOURCE: i32 = 112;
@@ -34,6 +41,10 @@ const PANEL: u32 = 0x2d1b20;
 const LILAC: u32 = 0xff9bc5;
 const WHITE: u32 = 0xfff3f6;
 const MUTED: u32 = 0xcab4bf;
+static HOVER: AtomicU32 = AtomicU32::new(0);
+static FRAME: AtomicU32 = AtomicU32::new(0);
+static FILL: AtomicU32 = AtomicU32::new(0);
+static MOTION: AtomicU32 = AtomicU32::new(1);
 static PAINTED: AtomicU32 = AtomicU32::new(0);
 
 pub fn wide(t: &str) -> Vec<u16> {
@@ -98,106 +109,217 @@ unsafe fn label(dc: HDC, t: &str, mut r: RECT, size: i32, color: u32, bold: bool
     SelectObject(dc, old);
     DeleteObject(font);
 }
+pub fn record(h: HWND, entry: &str) {
+    unsafe {
+        let log = GetDlgItem(h, LOG);
+        let mut now = SYSTEMTIME::default();
+        GetLocalTime(&mut now);
+        let msg = format!(
+            "{:02}:{:02}:{:02}   {}\r\n\r\n",
+            now.wHour, now.wMinute, now.wSecond, entry
+        );
+        let count = GetWindowTextLengthW(log).min(25000);
+        let mut lines = vec![0u16; count as usize + 1];
+        let n = GetWindowTextW(log, lines.as_mut_ptr(), count + 1);
+        lines.truncate(n as usize);
+        if n >= 25000 {
+            lines.clear();
+        }
+        lines.extend(wide(&msg));
+        SetWindowTextW(log, lines.as_ptr());
+        let end = lines.len() - 1;
+        SendMessageW(log, EM_SETSEL, end, end as isize);
+        SendMessageW(log, EM_SCROLLCARET, 0, 0);
+    }
+}
+pub fn progress(h: HWND, value: u32) {
+    if FILL.swap(value, Ordering::Relaxed) == value {
+        return;
+    }
+    let line = match value {
+        101 => "Проверка обновлений…".to_string(),
+        102 => "Проверка целостности пакета…".to_string(),
+        103 => "Обновление не завершено".to_string(),
+        104 => "Перетащи ZIP в окно для ручной установки".to_string(),
+        105 => "Готово".to_string(),
+        n => format!("Загрузка обновления    {n} %"),
+    };
+    text(h, FOOTER, &line);
+    unsafe {
+        InvalidateRect(GetDlgItem(h, BAR), null(), 0);
+    }
+}
+pub fn tick(h: HWND) {
+    unsafe {
+        let mut pt = POINT::default();
+        let mut id = 0;
+        if GetCursorPos(&mut pt) != 0 && IsWindowVisible(h) != 0 {
+            let at = WindowFromPoint(pt);
+            if GetParent(at) == h {
+                id = GetDlgCtrlID(at);
+            }
+        }
+        let old = HOVER.swap(id as u32, Ordering::Relaxed) as i32;
+        if old != id {
+            for c in [old, id] {
+                if (LAUNCH..=CLEAR).contains(&c) {
+                    InvalidateRect(GetDlgItem(h, c), null(), 0);
+                }
+            }
+        }
+        if matches!(FILL.load(Ordering::Relaxed), 101 | 102) && MOTION.load(Ordering::Relaxed) != 0
+        {
+            FRAME.fetch_add(1, Ordering::Relaxed);
+            InvalidateRect(GetDlgItem(h, BAR), null(), 0);
+        }
+    }
+}
 unsafe fn draw(d: &DRAWITEMSTRUCT) {
     let dc = d.hDC;
     let saved = SaveDC(dc);
     let r = d.rcItem;
-    let height = r.bottom - r.top;
-    let width = r.right - r.left;
+    let (w, h) = (r.right - r.left, r.bottom - r.top);
     let id = d.CtlID as i32;
-    let hero = id == HERO;
-    let active = id == LAUNCH;
-    let pressed = d.itemState & ODS_SELECTED != 0;
-    let disabled = d.itemState & ODS_DISABLED != 0;
-    let bg = match (hero, disabled, active, pressed) {
-        (true, ..) => PANEL,
-        (_, true, ..) => 0x241d21,
-        (_, _, true, true) => 0xee81b2,
-        (_, _, true, _) => LILAC,
-        (_, _, _, true) => 0x493040,
-        _ => 0x30252a,
-    };
-    let fg = if disabled {
-        0x887683
-    } else if active {
-        BG
-    } else {
-        WHITE
-    };
     let brush = GetStockObject(DC_BRUSH);
     SelectObject(dc, brush);
     SelectObject(dc, GetStockObject(DC_PEN));
     SetDCBrushColor(dc, BG);
     FillRect(dc, &r, brush);
-    SetDCBrushColor(dc, bg);
-    SetDCPenColor(
-        dc,
-        if d.itemState & ODS_FOCUS != 0 {
-            WHITE
-        } else if active {
-            bg
-        } else {
-            0x453440
-        },
-    );
-    let radius = if hero { height / 5 } else { height / 3 };
-    RoundRect(dc, 0, 0, width, height, radius, radius);
     let caption = get_text(d.hwndItem);
-    if hero {
-        let pad = height / 6;
-        let icon_size = height - 2 * pad;
-        let icon = LoadImageW(
-            GetModuleHandleW(null()),
-            1usize as _,
-            IMAGE_ICON,
-            icon_size,
-            icon_size,
-            LR_SHARED,
-        );
-        DrawIconEx(
-            dc,
-            width - icon_size - pad,
-            pad,
-            icon,
-            icon_size,
-            icon_size,
-            0,
-            null_mut(),
-            DI_NORMAL,
-        );
-        let area = RECT {
-            left: pad,
-            top: height / 7,
-            right: width - icon_size - 2 * pad,
-            bottom: height * 6 / 10,
-        };
-        label(
-            dc,
-            "STALZONE Market",
-            area,
-            height * 23 / 100,
-            WHITE,
-            true,
-            false,
-        );
-        label(
-            dc,
-            &caption,
-            RECT {
-                top: height * 6 / 10,
-                bottom: height * 83 / 100,
-                ..area
-            },
-            height / 9,
-            LILAC,
-            false,
-            false,
-        );
-        PAINTED.fetch_or(1, Ordering::Relaxed);
-    } else {
-        label(dc, &caption, r, height * 36 / 100, fg, true, true);
-        if id == LAUNCH {
-            PAINTED.fetch_or(2, Ordering::Relaxed);
+    match id {
+        HERO => {
+            let size = h * 45 / 100;
+            let icon = LoadImageW(
+                GetModuleHandleW(null()),
+                1usize as _,
+                IMAGE_ICON,
+                size,
+                size,
+                LR_SHARED,
+            );
+            DrawIconEx(
+                dc,
+                (w - size) / 2,
+                0,
+                icon,
+                size,
+                size,
+                0,
+                null_mut(),
+                DI_NORMAL,
+            );
+            label(
+                dc,
+                "STALZONE",
+                RECT {
+                    top: h * 46 / 100,
+                    bottom: h * 73 / 100,
+                    ..r
+                },
+                h * 19 / 100,
+                WHITE,
+                true,
+                true,
+            );
+            label(
+                dc,
+                &caption,
+                RECT {
+                    top: h * 74 / 100,
+                    ..r
+                },
+                h * 12 / 100,
+                LILAC,
+                false,
+                true,
+            );
+            PAINTED.fetch_or(1, Ordering::Relaxed);
+        }
+        HEADING => label(dc, &caption, r, h * 63 / 100, WHITE, true, false),
+        BAR | RULE => {
+            SetDCBrushColor(dc, 0x382a30);
+            FillRect(dc, &r, brush);
+            if id == BAR {
+                let v = FILL.load(Ordering::Relaxed);
+                let mut fill = r;
+                match v {
+                    101 | 102 => {
+                        let pos = FRAME.load(Ordering::Relaxed) % 60;
+                        fill.left = (30 - (pos as i32 - 30).abs()) * w / 40;
+                        fill.right = fill.left + w / 4;
+                    }
+                    103 | 105 => {}
+                    104 => fill.right = 0,
+                    _ => fill.right = w * (v as i32) / 100,
+                }
+                SetDCBrushColor(
+                    dc,
+                    match v {
+                        103 => 0x8280ff,
+                        105 => 0xabdf57,
+                        _ => LILAC,
+                    },
+                );
+                FillRect(dc, &fill, brush);
+                PAINTED.fetch_or(4, Ordering::Relaxed);
+            }
+        }
+        _ => {
+            let hovered = HOVER.load(Ordering::Relaxed) == d.CtlID;
+            let pressed = d.itemState & ODS_SELECTED != 0;
+            let disabled = d.itemState & ODS_DISABLED != 0;
+            let active = id == LAUNCH;
+            let bg = if disabled {
+                0x231b20
+            } else if active {
+                if pressed {
+                    0xea7fb0
+                } else if hovered {
+                    0xffb8d7
+                } else {
+                    LILAC
+                }
+            } else if pressed {
+                0x533446
+            } else if hovered {
+                0x432d39
+            } else if id == REMOTE {
+                PANEL
+            } else {
+                0x251b20
+            };
+            let fg = if disabled {
+                0x947f8c
+            } else if active {
+                BG
+            } else if id == REMOTE || hovered {
+                LILAC
+            } else {
+                WHITE
+            };
+            let border = if d.itemState & ODS_FOCUS != 0 {
+                WHITE
+            } else if hovered || id == REMOTE {
+                LILAC
+            } else if active {
+                bg
+            } else {
+                0x41323a
+            };
+            SetDCBrushColor(dc, bg);
+            SetDCPenColor(dc, border);
+            let inset = if pressed { 2 } else { 0 };
+            RoundRect(dc, inset, inset, w - inset, h - inset, h / 4, h / 4);
+            let size = match id {
+                LAUNCH => h * 34 / 100,
+                REMOTE => h * 33 / 100,
+                CLEAR => h * 40 / 100,
+                _ => h * 36 / 100,
+            };
+            label(dc, &caption, r, size, fg, active || id == REMOTE, true);
+            if active {
+                PAINTED.fetch_or(2, Ordering::Relaxed);
+            }
         }
     }
     RestoreDC(dc, saved);
@@ -207,20 +329,59 @@ unsafe extern "system" fn procedure(h: HWND, msg: u32, wp: usize, lp: isize) -> 
         WM_INITDIALOG => {
             theme(h);
             DragAcceptFiles(h, 1);
+            let mut motion = 1u32;
+            SystemParametersInfoW(
+                SPI_GETCLIENTAREAANIMATION,
+                0,
+                (&mut motion as *mut u32).cast(),
+                0,
+            );
+            MOTION.store(motion, Ordering::Relaxed);
+            let log = GetDlgItem(h, LOG);
+            SetWindowTheme(log, w!("DarkMode_Explorer"), null());
+            let font = CreateFontW(
+                -((GetDpiForWindow(h) * 14 / 96) as i32),
+                0,
+                0,
+                0,
+                400,
+                0,
+                0,
+                0,
+                DEFAULT_CHARSET as u32,
+                0,
+                0,
+                CLEARTYPE_QUALITY as u32,
+                0,
+                w!("Consolas"),
+            );
+            if !font.is_null() {
+                SetWindowLongPtrW(h, GWLP_USERDATA, font as isize);
+                SendMessageW(log, WM_SETFONT, font as usize, 1);
+            }
             1
         }
-        WM_CTLCOLORDLG | WM_CTLCOLORSTATIC => {
+        WM_DESTROY => {
+            let font = GetWindowLongPtrW(h, GWLP_USERDATA);
+            if font != 0 {
+                DeleteObject(font as _);
+            }
+            0
+        }
+        WM_CTLCOLORDLG | WM_CTLCOLORSTATIC | WM_CTLCOLOREDIT => {
             let dc = wp as HDC;
-            SetBkColor(dc, BG);
+            let id = if lp != 0 { GetDlgCtrlID(lp as HWND) } else { 0 };
+            let bg = if id == LOG { 0x1e161a } else { BG };
+            SetBkColor(dc, bg);
             SetTextColor(
                 dc,
-                if msg == WM_CTLCOLORSTATIC && GetDlgCtrlID(lp as HWND) == SOURCE {
-                    MUTED
-                } else {
-                    WHITE
+                match id {
+                    LOG => 0xb5e794,
+                    SOURCE | FOOTER => MUTED,
+                    _ => WHITE,
                 },
             );
-            SetDCBrushColor(dc, BG);
+            SetDCBrushColor(dc, bg);
             GetStockObject(DC_BRUSH) as isize
         }
         WM_DRAWITEM if lp != 0 => {
@@ -260,7 +421,7 @@ pub fn open() -> Result<HWND, String> {
                 std::io::Error::last_os_error()
             ));
         }
-        if SetTimer(h, 1, 180, None) == 0 {
+        if SetTimer(h, 1, 50, None) == 0 {
             return Err("Не удалось запустить обработку событий".into());
         }
         Ok(h)

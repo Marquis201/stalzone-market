@@ -31,6 +31,7 @@ function normalizeQuote(id, p) {
     sales: whole(day?.lots) ? day.lots : null,
     kind: s.kind,
     cell: a.cell,
+    chartQuality: Number.isInteger(a.chart?.qlt) ? a.chart.qlt : null,
     stack: a.market?.stack,
   };
   for (const k of ['day', 'week', 'month']) {
@@ -66,8 +67,8 @@ function normalizeQuote(id, p) {
       l.amount,
       Date.parse(l.end_time),
       whole(l.copies) ? l.copies : 1,
-      Number.isInteger(l.additional?.qlt) ? l.additional.qlt : null,
-      Number.isInteger(l.lvl) ? l.lvl : null,
+      Number.isInteger(l.additional?.qlt) ? l.additional.qlt : Number.isInteger(l.qlt) ? l.qlt : null,
+      Number.isInteger(l.lvl) ? l.lvl : Number.isInteger(l.additional?.ptn) ? l.additional.ptn : null,
     ])
     .sort((a, b) => a[0] / a[1] - b[0] / b[1]);
   return data;

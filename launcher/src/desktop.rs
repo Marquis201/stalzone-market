@@ -7,7 +7,11 @@ use std::{
     path::PathBuf,
     process::Command,
     ptr::null_mut,
-    sync::mpsc::{channel, Sender},
+    sync::{
+        atomic::{AtomicU32, Ordering},
+        mpsc::{channel, Sender},
+        Arc,
+    },
     thread,
 };
 use windows_sys::Win32::{Foundation::HWND, UI::WindowsAndMessaging::*};
@@ -28,10 +32,12 @@ struct App {
     busy: bool,
     running: bool,
     status: String,
+    transfer: Arc<AtomicU32>,
+    previous_status: String,
     tx: Sender<Event>,
 }
 impl App {
-    fn refresh(&self) {
+    fn refresh(&mut self) {
         let h = self.h;
         let s = &self.store.state;
         let v = self
@@ -39,7 +45,21 @@ impl App {
             .active()
             .map(|p| p.info.version)
             .unwrap_or_else(|_| "повреждена".into());
-        text(h, HERO, &format!("Версия {v}"));
+        text(h, HERO, &format!("Market   /   {v}"));
+        text(
+            h,
+            AUTO,
+            if s.auto {
+                "Автопроверка  ·  Вкл"
+            } else {
+                "Автопроверка  ·  Выкл"
+            },
+        );
+        if self.previous_status != self.status {
+            record(h, &self.status);
+            self.previous_status.clone_from(&self.status);
+        }
+        progress(h, self.transfer.load(Ordering::Relaxed));
         text(h, STATUS, &self.status);
         text(
             h,
@@ -50,7 +70,7 @@ impl App {
                     env!("CARGO_PKG_VERSION")
                 )
             } else {
-                format!("GitHub   /   {}", s.repo)
+                format!("GitHub   /   {}       •       Рынок  {v}", s.repo)
             },
         );
         text(
@@ -72,10 +92,14 @@ impl App {
                 if previous.is_some() { SW_SHOW } else { SW_HIDE },
             );
         }
-        for id in [REMOTE, PICK, SETTINGS, BACK] {
+        for id in [REMOTE, PICK, SETTINGS, BACK, AUTO] {
             enable(h, id, !self.busy && !self.running)
         }
-        enable(h, LAUNCH, !self.running)
+        enable(
+            h,
+            LAUNCH,
+            !self.running && (!self.busy || self.offer.is_none()),
+        )
     }
     fn confirm(&mut self, p: Package, source: &str) -> Res<()> {
         if let Ok(old) = self.store.active() {
@@ -133,6 +157,7 @@ impl App {
         }
         let current = self.store.active()?.info.version;
         self.busy = true;
+        self.transfer.store(101, Ordering::Relaxed);
         self.status = "Проверяю GitHub Releases…".into();
         thread::spawn(move || {
             let _ = tx.send(Event::Checked(github::check(&repo, &current)));
@@ -145,7 +170,11 @@ impl App {
         } else {
             None
         };
-        if self.running || (self.busy && id != LAUNCH && id != IDOK) {
+        if id == CLEAR {
+            text(self.h, LOG, "");
+            return Ok(());
+        }
+        if self.running || (self.busy && (self.offer.is_some() || !matches!(id, LAUNCH | IDOK))) {
             return Ok(());
         }
         let tx = self.tx.clone();
@@ -157,6 +186,7 @@ impl App {
                     .current_dir(exe.parent().unwrap())
                     .spawn()
                     .map_err(|e| format!("Ошибка запуска. {e}"))?;
+                record(self.h, "Открываю рынок…");
                 self.running = true;
                 unsafe {
                     ShowWindow(self.h, SW_HIDE);
@@ -168,12 +198,30 @@ impl App {
             REMOTE => {
                 if let Some(o) = self.offer.clone() {
                     self.busy = true;
-                    self.status = "Загружаю и проверяю пакет…".into();
+                    self.status = format!("Загрузка версии {}…", o.version);
+                    self.transfer.store(0, Ordering::Relaxed);
+                    let transfer = self.transfer.clone();
                     thread::spawn(move || {
-                        let _ = tx.send(Event::Fetched(o.download()));
+                        let _ = tx.send(Event::Fetched(o.download(|n| {
+                            transfer.store(if n == 100 { 102 } else { n }, Ordering::Relaxed)
+                        })));
                     });
                 } else {
                     self.check()?
+                }
+            }
+            AUTO => {
+                let s = &self.store.state;
+                if s.repo.is_empty() {
+                    self.settings()?
+                } else {
+                    self.store.configure(s.repo.clone(), !s.auto)?;
+                    self.status = if self.store.state.auto {
+                        "Проверка обновлений при запуске включена."
+                    } else {
+                        "Проверка обновлений при запуске отключена."
+                    }
+                    .into();
                 }
             }
             SETTINGS => self.settings()?,
@@ -213,6 +261,7 @@ impl App {
             Event::Checked(r) => {
                 self.busy = false;
                 self.offer = r?;
+                self.transfer.store(105, Ordering::Relaxed);
                 self.status = if self.offer.is_some() {
                     "Доступна новая версия рынка."
                 } else {
@@ -223,6 +272,11 @@ impl App {
             Event::Fetched(r) => {
                 self.busy = false;
                 let p = r?;
+                self.transfer.store(105, Ordering::Relaxed);
+                record(
+                    self.h,
+                    "Размер, версия и контрольная сумма пакета проверены.",
+                );
                 if self.running {
                     self.status = "Повтори загрузку после закрытия рынка.".into()
                 } else {
@@ -266,7 +320,9 @@ pub fn start(test: bool) -> Res<()> {
         tx,
         h,
         offer: None,
-        status: "Рынок готов к запуску. Перетащи ZIP в окно для ручной установки.".into(),
+        status: "Рынок готов к запуску.".into(),
+        previous_status: String::new(),
+        transfer: Arc::new(AtomicU32::new(104)),
         busy: false,
         running: false,
     };
@@ -299,6 +355,8 @@ pub fn start(test: bool) -> Res<()> {
                 }
                 app.command(msg.wParam as i32, msg.lParam)
             } else if msg.hwnd == h && msg.message == WM_TIMER {
+                tick(h);
+                progress(h, app.transfer.load(Ordering::Relaxed));
                 match rx.try_recv() {
                     Ok(e) => app.handle(e),
                     Err(_) => continue,
@@ -311,6 +369,7 @@ pub fn start(test: bool) -> Res<()> {
                 continue;
             };
             if let Err(e) = result {
+                app.transfer.store(103, Ordering::Relaxed);
                 app.status = e
             }
             app.refresh()
