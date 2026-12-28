@@ -7,6 +7,7 @@ let batch = [],
 function acceptQuote(q) {
   if (!batch.includes(q?.id) || !received(q)) return;
   successes.add(q.id);
+  if (tab === 2) renderBuildPrices();
 
   if (q.id === 'summary') save('index2', q);
   if (!tab && q.id === chosen) chart();
@@ -23,7 +24,8 @@ function enqueue(ids, force = false) {
     if ((!get(id) && id !== 'summary') || batch.includes(id) || now - (attempt.get(id) || 0) < 60000)
       return false;
     const t = id === 'summary' ? indexTime : get(id).q?.loaded;
-    return force || !fresh(t, 14 * 60000, now) || failed.has(id);
+    const oldFormat = get(id)?.q?.kind === 'artefact' && !get(id).q.artGroups;
+    return force || oldFormat || !fresh(t, 14 * 60000, now) || failed.has(id);
   });
   if (!next.length) {
     if (force && !busy) {
@@ -83,6 +85,7 @@ function finishSync() {
   batch = [];
   busy = false;
   if (updateOpen) detail(selectedDetail, false);
+  if (tab === 2) renderBuildPrices();
   if (!tab) {
     syncState();
     chart();
@@ -116,10 +119,12 @@ function mobileStart() {
   sync(true);
   setInterval(() => {
     if (!document.hidden && !tab) sync(true);
+    if (!document.hidden && tab === 2) requestBuildPrices();
   }, 900000);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
       if (!busy && pending.length) runBatch();
+      if (tab === 2) requestBuildPrices();
       if (!tab) {
         table();
         recommend();

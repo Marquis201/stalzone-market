@@ -114,6 +114,7 @@ function start() {
   render();
   mobileStart();
   setInterval(() => {
+    if (tab === 2 && !document.hidden) renderBuildPrices();
     if (!tab && modal.open && $('quoteDetail')) detail(selectedDetail, false);
     if (!tab && !modal.open) {
       table();

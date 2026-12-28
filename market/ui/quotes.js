@@ -34,6 +34,27 @@ function normalizeQuote(id, p) {
     chartQuality: Number.isInteger(a.chart?.qlt) ? a.chart.qlt : null,
     stack: a.market?.stack,
   };
+  if (s.kind === 'artefact') {
+    data.artGroups = {};
+    for (let grade = 0; grade <= 6; grade++) {
+      for (const bucket of ['0-4', '5-9', '10-14', '15']) {
+        const cell = s.averages?.[grade]?.[bucket];
+        if (!positive(cell?.avg_price) || cell.avg_price > 1e12 || !whole(cell.lots_used)) continue;
+        (data.artGroups[grade] ??= {})[bucket] = [Math.round(cell.avg_price), cell.lots_used];
+      }
+    }
+    data.artSales = (s.recent_lots || [])
+      .filter(
+        (r) =>
+          r.amount === 1 &&
+          whole(r.price) &&
+          Number.isInteger(r.qlt) &&
+          Number.isInteger(r.ptn) &&
+          Date.parse(r.t) <= data.loaded &&
+          Date.parse(r.t) > data.loaded - 86400000,
+      )
+      .map((r) => [r.qlt, r.ptn, Date.parse(r.t), r.price]);
+  }
   for (const k of ['day', 'week', 'month']) {
     const points = a.chart?.aggregation === 'median_unit' ? a.chart.series?.[k]?.points || [] : [];
     data[k] = {

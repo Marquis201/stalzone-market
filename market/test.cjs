@@ -98,9 +98,86 @@ assert.equal(ledger({n:1,buy:5000,extra:150,rate:5,actual:6000}).gain,550);
 assert.equal(ledger({n:2,buy:100,extra:0,sales:[{n:1,sum:51,rate:5},{n:1,sum:49,rate:5}]}).gain,-6);
 journal=[];console.log('PASS',runs,'combinations of fee, ROI, stress and amounts, expiry, partial sales, budget, volume and variants');
 
+{
+ const id='kqgy', item=get(id), original=item.q;
+ const slot={id,q:130,l:10,price:0,manual:{}};
+ const sale=(price,qlt=2,ptn=10,t=now)=>({amount:1,price,qlt,ptn,t:iso(t)});
+ const lot=(buyout_price,qlt=2,lvl=10,copies=1,end_time=iso(end))=>({amount:1,buyout_price,additional:{qlt},lvl,copies,end_time});
+ const stats={kind:'artefact',item_id:id,last_scan_at:iso(now),
+   recent_lots:[sale(140),sale(120),sale(99999),sale(1,1),sale(1,2,11),sale(2,2,10,now-dayMs)],
+   averages:{2:{'10-14':{avg_price:178.5,lots_used:12},15:{avg_price:500,lots_used:2}},3:{'10-14':{avg_price:700,lots_used:8}}}};
+ const data=normalizeQuote(id,{initialItem:{id},initialAuction:{stats,loadedAt:now,
+   lots:[lot(180),lot(160,2,10,2),lot(1,1),lot(2,2,11),lot(3,2,10,1,iso(now-1000)),lot(4,null),{...lot(10),amount:2}]}});
+ item.q=data;
+ assert.deepEqual([85,100,101,115,116,130,131,145,146,160,161,175,176].map(artGrade),[0,0,1,1,2,2,3,3,4,4,5,5,null]);
+ const calc=(extra={},time=now)=>artPricing([{...slot,...extra}],time);
+ assert.equal(calc().price,140);
+ assert.equal(calc().buy,160);
+ assert.equal(calc({q:131}).price,700);
+ assert.equal(calc({q:131}).buy,0);
+ assert.equal(calc({l:14}).price,179);
+ assert.equal(calc({l:15}).missing,1);
+ assert.equal(calc({price:177}).price,177);
+ const multi=artPricing([slot,slot,emptySlot(),slot,slot],now);
+ assert.deepEqual(multi.rows.map(r=>r.buy),[160,160,180,null]);
+ assert.equal(multi.unavailable,1);
+ assert.equal(multi.buy,500);
+ assert.equal(calc({},now+31*60000).missing,1);
+ assert.equal(calc({},now+31*60000).buy,0);
+ failed.add(id);
+ assert.equal(calc().price,0);
+ assert.equal(calc({price:200}).price,200);
+ failed.delete(id);
+ item.q={...data,scan:iso(now-3*hour)};
+ assert.equal(calc().price,0);
+ assert.equal(calc().buy,160);
+ item.q=original;
+ console.log('PASS artifact price estimates, exact levels, grade boundaries, grouped history, manual overrides, copies and expiry');
+}
+{
+ const node={isConnected:true,textContent:'120',dataset:{count:'cost',amount:'120',digits:'0'}};
+ const group={isConnected:true,querySelectorAll:()=>[node]};
+ let time=0,next;
+ globalThis.performance={now:()=>time};
+ globalThis.matchMedia=()=>({matches:false});
+ globalThis.requestAnimationFrame=fn=>{next=fn};
+ const old=gearAnimation.read(group);
+ node.dataset.amount=240;
+ gearAnimation.count(group,old);
+ assert.equal(node.textContent,'120');
+ time=100;
+ next();
+ assert(+node.textContent>120&&+node.textContent<240);
+ const midway=gearAnimation.read(group);
+ node.dataset.amount=50;
+ gearAnimation.count(group,midway);
+ time=450;
+ next();
+ assert.equal(node.textContent,'50');
+ globalThis.matchMedia=()=>({matches:true});
+ assert.equal(gearAnimation.read(group).size,0);
+ assert.match(gearAnimation.number('speed',12.5),/>12,50</);
+ console.log('PASS animated values, interrupted updates and reduced motion');
+}
 assert.equal(qtyBag(),3);
 assert.equal(calculateBuild().danger.length,0);
 gear.level=15;assert(Math.abs(calculateBuild().s['Пулестойкость']-304.473)<0.001)
+{
+ gear.slots=[{...emptySlot(),id:'kqgy',q:130,l:10,extra:{'Скорость передвижения':0.624}}];
+ const result=()=>derivedGear(calculateBuild());
+ assert.equal(fmtG('',result()['Приведённое здоровье']),'408,50');
+ assert.equal(fmtG('Скорость передвижения',result()['Скорость передвижения']),'103,18%');
+ assert(Math.abs(result()['Пси-излучение']-5.25)<1e-6);
+ assert.equal(result()['Холод'],20);
+ gear.slots[0].disabled=true;
+ assert.equal(result()['Скорость передвижения'],100);
+ assert.equal(calculateBuild().rows.length,1);
+ gear.buffs=['964ow'];
+ assert.equal(result()['Скорость передвижения'],100.85);
+ gear.buffs=[];
+ assert(Object.keys(boosts).every(id=>fs.existsSync(root+id+'.webp')));
+ console.log('PASS bonus, effects, protection and disabled slots');
+}
 gear.slots=Array.from({length:7},()=>({...emptySlot(),id:'kqgy'}))
 assert(calculateBuild().danger.includes('Пси-излучение'))
 for(let i of equipment){
