@@ -2,8 +2,8 @@ const vm = require('node:vm'),
   fs = require('node:fs'),
   assert = require('node:assert/strict');
 const root = fs.existsSync('ui') ? 'ui/' : 'STALZONE/Web/';
-const ctx = { document: { getElementById: () => null }, window: {}, assert, fs, console, root };
-const scripts = ['market', 'items', 'catalog', 'app', 'engine', 'gear', 'quotes', 'mobile'];
+const ctx = { localStorage:{getItem:()=>null,setItem:()=>{}}, document: { getElementById: () => null }, window: {}, assert, fs, console, root };
+const scripts = ['market', 'items', 'catalog', 'app', 'engine', 'properties','gear', 'quotes', 'mobile','forecast','analysis'];
 vm.runInNewContext(
   scripts.map((k) => fs.readFileSync(root + k + '.js', 'utf8')).join('\n') +
     `
@@ -188,6 +188,6 @@ for(let i of equipment){
  assert(Object.values(calculateBuild().s).every(Number.isFinite),i.id)
 }
 console.log('PASS',market.length,'market items,',equipment.length,'equipment items, commission, lot pricing, stale data, armor, contamination')
-`,
+` + fs.readFileSync("test-radar.cjs","utf8"),
   ctx,
 );

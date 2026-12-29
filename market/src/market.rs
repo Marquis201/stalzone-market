@@ -22,7 +22,7 @@ pub fn parse(page: &str, id: &str) -> Option<V> {
         return None;
     }
     Some(
-        json!({"initialItem":{"id":id,"on_auction":item["on_auction"]},"initialAuction":p["initialAuction"]}),
+        json!({"initialItem":{"id":id,"on_auction":item["on_auction"],"addStats":item["add_info"]["addStats"]},"initialAuction":p["initialAuction"]}),
     )
 }
 #[cfg(any(windows, test))]

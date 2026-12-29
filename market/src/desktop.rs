@@ -48,6 +48,10 @@ pub fn run() {
     let proxy = event_loop.create_proxy();
     let active = Arc::new(AtomicBool::new(false));
 
+    let saved = crate::radar::archive(&dir, None).filter(|s| !s.is_empty()).unwrap_or_else(|| "null".into());
+    let saved = serde_json::to_string(&saved).unwrap();
+    let folder = dir.clone();
+    let feed_active = Arc::new(AtomicBool::new(false));
     let mut context = WebContext::new(Some(dir));
     let timer = proxy.clone();
     let mut ready = false;
@@ -91,6 +95,24 @@ pub fn run() {
                 let _ = proxy.send_event("return-to-launcher".into());
                 return;
             }
+            if req.body() == "analysis-feed" {
+                if !feed_active.swap(true, Ordering::AcqRel) {
+                    let busy = feed_active.clone();
+                    let events = proxy.clone();
+                    thread::spawn(move || {
+                        let js = crate::radar::feeds();
+                        busy.store(false, Ordering::Release);
+                        let _ = events.send_event(js);
+                    });
+                }
+                return;
+            }
+            if let Some(payload) = req.body().strip_prefix("radar-save:") {
+                if crate::radar::archive(&folder, Some(payload)).is_none() {
+                    let _ = proxy.send_event("toast('Архив SQLite недоступен. Проверьте локальное хранилище.')".into());
+                }
+                return;
+            }
             let Ok(keys) = serde_json::from_str::<Vec<String>>(req.body()) else {
                 return;
             };
@@ -122,7 +144,7 @@ pub fn run() {
             });
         })
         .with_initialization_script(format!(
-            "window.marketVersion='{}';",
+            "window.marketVersion='{}';try{{window.radarArchive=JSON.parse({saved})}}catch{{}}",
             option_env!("STALZONE_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"))
         ))
         .with_url("zone://localhost/index.html")

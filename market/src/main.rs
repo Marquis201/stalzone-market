@@ -1,6 +1,8 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 #[cfg(any(windows, test))]
 mod market;
+#[cfg(any(windows, test))]
+mod radar;
 #[cfg(not(windows))]
 fn main() {
     eprintln!("Windows app. Run cargo test to verify the parser.");

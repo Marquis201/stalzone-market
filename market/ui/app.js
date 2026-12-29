@@ -113,6 +113,7 @@ function start() {
   });
   render();
   mobileStart();
+  radarStart();
   setInterval(() => {
     if (tab === 2 && !document.hidden) renderBuildPrices();
     if (!tab && modal.open && $('quoteDetail')) detail(selectedDetail, false);
@@ -138,17 +139,18 @@ function nav(n) {
       210,
     );
   if (!tab) sync(true);
+  if (tab === 5) Radar.sync();
   window.scrollTo(0, 0);
 }
 function render() {
-  $('nav').innerHTML = ['Аукцион', 'Перекуп', 'Сборки', 'Журнал', 'Советы']
+  $('nav').innerHTML = [0, 5, 1, 2, 3, 4]
     .map(
-      (t, n) =>
-        `<button class="${tab === n ? 'on' : ''}" onclick="nav(${n})">${icon(['market', 'calc', 'gear', 'book', 'info'][n])}${t}</button>`,
+      (n) =>
+        `<button class="${tab === n ? 'on' : ''}" onclick="nav(${n})">${icon(['market', 'calc', 'gear', 'book', 'info', 'pulse'][n])}${['Аукцион', 'Перекуп', 'Сборки', 'Журнал', 'Советы', 'Аналитика'][n]}</button>`,
     )
     .join('');
   $('budget').innerHTML = icon('money', 20) + rub(account().free);
-  [overview, calculator, build, logbook, guidePage][tab]();
+  [overview, calculator, build, logbook, guidePage, radarPage][tab]();
 }
 function syncState() {
   if ($('sync')) {
@@ -643,6 +645,7 @@ function detail(id, refresh = true) {
     esc(i.name),
     `<div id="quoteDetail" class="flex">${pic(id, 'leadpic')}<div><div>${groups[i.group]} · ${id} ${itemRank(i)}</div><div class="note" role="status" id="quoteStatus">${desc}</div></div></div>
  ${variantPicker(i)}
+ ${db[id]?.t === 'artefact' ? `<button class="btn sp" onclick="inspectArtifact('${id}')">${icon('gear')} Свойства артефакта</button>` : !i.restricted && ready ? `<button class="btn sp" onclick="modal.close();radarId='${id}';radarTab=0;nav(5)">${icon('pulse')} Прогноз цены</button>` : ''}
  ${i.buy ? `<div class="buyBox"><div><small>${i.offersStale ? 'Архив · ' : ''}Выкуп · ${num(i.amount)} шт.</small><b>${rub(i.buy)}</b></div><div class="right">${offerLabel(i)}<div>${moneyUnit(i.ask)} / шт.</div></div></div>` : ''}
  <div class="lotActions"><button class="btn" onclick="modal.close();focusItem('${id}')">График</button><button class="btn" onclick="updateDetail('${id}')">Обновить</button><button class="primary" onclick="modal.close();openCalc('${id}')">В калькулятор</button></div>
  ${

@@ -380,7 +380,7 @@ const fmtG = (key, v) =>
   Number(safe(v)).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) +
   (units.includes(key) ? '%' : '');
 
-const currentExtras = (slot) => (slot.l >= 5 ? slot.extra || {} : {});
+const currentExtras = (slot) => bonusStats(slot);
 let position = 0,
   activeBuild = 0,
   lastValues = {},
@@ -743,7 +743,9 @@ function changeArt(k, v) {
     slot[k] = v;
     slot.manual = {};
     slot.price = 0;
-    if (slot.l < 5) delete slot.extra;
+    trimBonus(slot);
+    if (slot.l === 15 && Object.keys(bonusPool(slot)).length === 3 && !Object.keys(slot.extra || {}).length)
+      slot.picked = Object.keys(bonusPool(slot));
   });
 }
 function quickArt(s, k) {
@@ -758,7 +760,9 @@ function editor(s) {
   const grade = artGrade(s.q);
   return `<section class="gPanel gDetail">
  <div class="gHeading grade-${grade}">${pic(s.id)}<h2>${esc(db[s.id].name)}</h2>${act('tune', 'Точные свойства и своя цена', 'editSlot(position)')}</div>
- <div class="artProps">${Object.entries(statsArt(s))
+ <div class="artProps"><div class="baseLabel">Основные характеристики</div>${Object.entries(
+   statsArt({ ...s, picked: [], extra: {} }),
+ )
    .map(
      ([k, v]) =>
        `<div class="gStat"><span>${esc(k)}</span><b class="${db[s.id].s[k]?.[2] === false ? 'negative' : ''}">${rollStat('art:' + position + ':' + s.id + ':', k, v)}</b></div>`,
@@ -766,37 +770,7 @@ function editor(s) {
    .join('')}</div>
  <div class="gEdit">${quickArt(s, 'l')}${quickArt(s, 'q')}
  <div class="gGrade">Редкость ${badge(grade)}</div>
- <div class="gExtras"><span>Дополнительные свойства</span>
- <button onclick="editExtra()" ${s.l < 5 ? 'disabled' : ''}>${s.l < 5 ? 'Доступны с +5' : Object.keys(currentExtras(s)).map(esc).join(', ') || 'Выбрать свойства'} ${icon('down', 15)}</button></div></div></section>`;
-}
-function editExtra() {
-  const s = gear.slots[position];
-  const keys = [
-    ...new Set([
-      ...Object.keys(currentExtras(s)),
-      ...Object.keys(db[s.id].s).filter((k) => db[s.id].s[k][2]),
-      'Скорость передвижения',
-      'Скорость бега',
-      'Выносливость',
-      'Восстановление выносливости',
-      'Живучесть',
-      'Переносимый вес',
-      'Эффективность лечения',
-      'Стойкость',
-      'Регенерация здоровья',
-      'Пулестойкость',
-    ]),
-  ];
-  popup(
-    'Дополнительные свойства',
-    `<form id="extras"><p>Укажи бонусы из игры до усиления контейнером. Ноль убирает бонус.</p>${keys.map((k, i) => `<label class="line">${esc(k)}${units.includes(k) ? ', %' : ''}<input type="number" step="any" min="-10000" max="10000" style="width:92px" value="${s.extra?.[k] || 0}" id="bonus${i}"></label>`).join('')}<button class="primary sp">Применить</button></form>`,
-  );
-  $('extras').onsubmit = (e) => {
-    e.preventDefault();
-    const entries = keys.map((k, i) => [k, +$('bonus' + i).value]).filter((a) => a[1]);
-    modal.close();
-    updateGear(() => (s.extra = Object.fromEntries(entries)));
-  };
+ </div>${propertyPanel(s)}</section>`;
 }
 function boostPanel() {
   return `<section class="gPanel"><div class="gHeading"><h2>Усиления</h2>${act('info', 'Свойства усилений', 'boostInfo()')}${act('bin', 'Сбросить усиления', 'updateGear(()=>gear.buffs=[])', false, !gear.buffs?.length)}</div>
@@ -936,7 +910,16 @@ function shareGear() {
     gear.armor ? db[gear.armor].name + ' +' + gear.level : 'Без брони',
     ...p.rows.map(
       (r) =>
-        db[r.id].name + ' +' + r.l + ' · ' + r.q + '%' + (gear.slots[r.index].disabled ? ' (выкл.)' : ''),
+        db[r.id].name +
+        ' +' +
+        r.l +
+        ' · ' +
+        r.q +
+        '%' +
+        (gear.slots[r.index].disabled ? ' (выкл.)' : '') +
+        Object.entries(currentExtras(gear.slots[r.index]))
+          .map(([k, v]) => ' · ' + k + ' ' + format(k, v))
+          .join(''),
     ),
     ...(gear.buffs || []).map((id) => boosts[id][0]),
     ...Object.entries(s).map(([k, v]) => k + ' ' + fmtG(k, v)),
@@ -1082,7 +1065,7 @@ function editSlot(j) {
   let keys = Object.keys(item.s);
   function redraw() {
     preview.refreshPrice();
-    let s = statsArt({ ...slot, extra: {} });
+    let s = statsArt({ ...slot, picked: [], extra: {} });
     $('artStats').innerHTML = keys
       .map(
         (k, i) =>
@@ -1094,7 +1077,9 @@ function editSlot(j) {
     $('artPrice').value = 0;
     slot.q = +$('qual').value;
     slot.l = +$('level').value;
-    if (slot.l < 5) delete slot.extra;
+    trimBonus(slot);
+    if (slot.l === 15 && Object.keys(bonusPool(slot)).length === 3 && !Object.keys(slot.extra || {}).length)
+      slot.picked = Object.keys(bonusPool(slot));
     slot.manual = {};
     redraw();
   };
@@ -1145,6 +1130,6 @@ function clearSlots() {
 function buildHelp() {
   popup(
     'Расчёт характеристик',
-    `<div class="stack"><p>Базовые значения взяты из базы EXBO. Полезные свойства артефакта умножаются на качество, на 1 + 0,02 × уровень, затем на эффективность контейнера. Штрафы оценены по диапазону внутри редкости. Накопления сравниваются с порогами EXBO для выбранной сумки. В порогах уже учтена внутренняя защита.</p><p>Броня рассчитана по значениям +0 и +15, промежуточные уровни — по шкале улучшения «Пересвета». Бонусы при заточке артефактов вводятся вручную. Усиления прибавляются напрямую. Реакции в бою, совместимость усилений, время действия и пластины не моделируются. Выключенный артефакт остаётся в цене комплекта. Пустая вкладка создаётся с «Берлогой-6». При выходе сохраняется активная сборка. Сохрани остальные вручную. Проверь спорные значения в игре.</p><p>Оценка берётся из SC Tools. Для той же редкости и заточки берём медиану минимум трёх доступных продаж за 24 часа. Если их мало, показываем среднюю по группе уровней той же редкости от трёх сделок. Введённая цена заменяет оценку. При изменении качества или уровня включается авторасчёт.</p><p>Выкуп берёт самые дешёвые доступные поштучные лоты точной заточки и редкости. Каждая копия учитывается один раз. Качество внутри редкости и бонусы проверь в игре. Снимки старше 30 минут и история со сканированием старше двух часов исключаются.</p><p>В меньшей сумке лишние слоты скрыты и не влияют на результат. Они вернутся при выборе большей сумки. Сохрани вариант перед сменой сборки.</p></div>`,
+    `<div class="stack"><p>Базовые значения взяты из базы EXBO. Полезные свойства артефакта умножаются на качество, на 1 + 0,02 × уровень, затем на эффективность контейнера. Штрафы оценены по диапазону внутри редкости. Накопления сравниваются с порогами EXBO для выбранной сумки. В порогах уже учтена внутренняя защита.</p><p>Броня рассчитана по значениям +0 и +15, промежуточные уровни — по шкале улучшения «Пересвета». На +5, +10 и +15 открываются дополнительные свойства. Выбранные бонусы растут с качеством и заточкой. Ручные значения фиксированы до контейнера. Усиления прибавляются напрямую. Реакции в бою, совместимость усилений, время действия и пластины не моделируются. Выключенный артефакт остаётся в цене комплекта. Пустая вкладка создаётся с «Берлогой-6». При выходе сохраняется активная сборка. Сохрани остальные вручную. Проверь спорные значения в игре.</p><p>Оценка берётся из SC Tools. Для той же редкости и заточки берём медиану минимум трёх доступных продаж за 24 часа. Если их мало, показываем среднюю по группе уровней той же редкости от трёх сделок. Введённая цена заменяет оценку. При изменении качества или уровня включается авторасчёт.</p><p>Выкуп берёт самые дешёвые доступные поштучные лоты точной заточки и редкости. Каждая копия учитывается один раз. Качество внутри редкости и бонусы проверь в игре. Снимки старше 30 минут и история со сканированием старше двух часов исключаются.</p><p>В меньшей сумке лишние слоты скрыты и не влияют на результат. Они вернутся при выборе большей сумки. Сохрани вариант перед сменой сборки.</p></div>`,
   );
 }

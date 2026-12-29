@@ -1,0 +1,733 @@
+.radar {
+  font-size: 14px;
+  line-height: 1.45;
+  --edge: #302c3c;
+  --soft: #aba4bd;
+  --surface: #191720;
+  --accent: #c39bff;
+  overflow-wrap: anywhere;
+}
+main > .radar {
+  margin: 28px 0;
+}
+.radar h1,
+.radar h2,
+.radar h3 {
+  margin: 0;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+.radar h1 {
+  font-size: 32px;
+}
+.radar h2 {
+  font-size: 19px;
+}
+.radar h3 {
+  font-size: 16px;
+  margin: 18px 0 6px;
+}
+.radar small,
+.rImpact p,
+.radar p,
+.artBonus small {
+  color: var(--soft, var(--muted));
+  font-size: 13px;
+  font-weight: 400;
+}
+.radar p {
+  line-height: 1.65;
+  margin: 10px 0 0;
+}
+.radar button {
+  transition:
+    background 0.18s,
+    color 0.18s,
+    border-color 0.18s,
+    transform 0.15s;
+}
+.radar button:active,
+.perk:active {
+  transform: scale(0.986);
+}
+.rBar,
+.rActions,
+.rIdentity,
+.rTabs,
+.rQuote,
+.rLegend,
+.rFoot,
+.rChoice,
+.rEvent,
+.rDeal > button:first-child {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.rBar,
+.rFoot {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.rActions {
+  gap: 9px;
+}
+.rActions small {
+  margin-right: 5px;
+}
+.rTabs {
+  border-bottom: 1px solid var(--edge);
+  margin: 14px 0 22px;
+  gap: 28px;
+  position: relative;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.rTabs button {
+  color: var(--soft);
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 13px 0 14px;
+  white-space: nowrap;
+  font-weight: 500;
+  font-size: 15px;
+}
+.rTabs button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.radar button:hover:not(:disabled),
+.rFav {
+  color: var(--accent);
+}
+.rLayout {
+  display: grid;
+  grid-template-columns: minmax(275px, 27%) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.rCard {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  padding: 22px;
+  text-align: left;
+}
+.rFlow {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.rWatch {
+  padding: 10px;
+}
+.rWatch > .rBar {
+  padding: 6px 9px 14px;
+}
+.rWatch h2 {
+  font-size: 17px;
+}
+#rList {
+  max-height: 570px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#rList button,
+.rChoice {
+  display: flex;
+  width: 100%;
+  text-align: left;
+  gap: 11px;
+  padding: 12px 9px;
+  border-radius: 10px;
+  justify-content: flex-start;
+  align-items: center;
+  border: 1px solid transparent;
+}
+.radar .itempic {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 3px;
+  border-radius: 9px;
+  background: #110f18;
+  object-fit: contain;
+}
+#rList div,
+.rChoice div,
+.rDeal div {
+  min-width: 0;
+}
+#rList strong,
+.rChoice strong,
+.rDeal button {
+  font-weight: 550;
+  line-height: 1.25;
+}
+#rList small,
+.rChoice small,
+.rDeal small,
+.rMetrics small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+}
+#rList small span {
+  padding-left: 5px;
+}
+#rList svg,
+.rChoice > :last-child,
+.rNews b,
+.rEvent b {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: #a894ca;
+}
+#rList button[aria-pressed='true'] {
+  background: #302541;
+  border: 1px solid #5b437c;
+  color: #f1e7ff;
+}
+#rList button[aria-pressed='true'] svg {
+  color: #c59fff;
+}
+#rList button:hover,
+.rChoice:hover,
+.rAdd:hover,
+.rEvent:hover,
+.rNews:hover {
+  background: #24212e;
+}
+.rAdd {
+  color: var(--accent);
+  width: 100%;
+  padding: 12px;
+  border-top: 1px solid var(--edge);
+  margin-top: 5px;
+}
+.rIdentity .itempic {
+  width: 53px;
+  height: 53px;
+  border: 1px solid #3a324b;
+  background: linear-gradient(140deg, #36294c, #211c2c);
+}
+.rIdentity h2 {
+  font-size: 21px;
+  margin-top: 3px;
+}
+.rSeg {
+  display: inline-flex;
+  background: #100f16;
+  border-radius: 10px;
+  padding: 4px;
+  gap: 3px;
+  max-width: 100%;
+}
+.rSeg button {
+  padding: 6px 13px;
+  border-radius: 7px;
+  min-height: 31px;
+  color: var(--soft);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.rSeg button[aria-pressed='true'] {
+  background: #392951;
+  color: #dfc4ff;
+}
+.rQuote {
+  margin: 21px 0 2px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.rQuote > b {
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+.rBadge {
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+  background: #36284a;
+  border-radius: 7px;
+  padding: 4px 9px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.rBadge.up {
+  background: #16372e;
+  color: #63e7b6;
+}
+.rBadge.down {
+  background: #41222e;
+  color: #ff9295;
+}
+.rLegend {
+  color: var(--soft);
+  font-size: 12px;
+  gap: 19px;
+  margin: 12px 0 6px;
+}
+.rLegend span:before {
+  content: '';
+  display: inline-block;
+  width: 15px;
+  vertical-align: middle;
+  border-top: 2px solid #bc90ff;
+  margin-right: 6px;
+}
+.rLegend span:nth-child(2):before {
+  border-top: 2px dashed #e1ceff;
+}
+.rLegend span:nth-child(3):before {
+  border: 0;
+  width: 7px;
+  height: 7px;
+  background: #eac17f;
+  border-radius: 50%;
+}
+.rPlot {
+  position: relative;
+  margin: 0 -4px 13px;
+}
+.rPlot svg {
+  width: 100%;
+  display: block;
+  overflow: visible;
+}
+.rPlot text {
+  font-size: 13px;
+  fill: #aba4bd;
+}
+.rMark {
+  cursor: pointer;
+}
+.rMark:hover circle {
+  fill: #fff;
+}
+.rHint:not(:empty) {
+  position: absolute;
+  top: 3px;
+  left: 8px;
+  pointer-events: none;
+  background: #30293e;
+  padding: 5px 10px;
+  border-radius: 7px;
+}
+.rMetrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  border-top: 1px solid var(--edge);
+  padding-top: 15px;
+  margin-top: 18px;
+}
+.rMetrics strong {
+  font-size: 18px;
+  font-weight: 550;
+  display: block;
+  margin-top: 4px;
+}
+.rFoot {
+  margin-top: 17px;
+}
+.rFoot small {
+  font-size: 12px;
+}
+.rImpact {
+  padding: 18px 21px;
+}
+.rImpact h2 {
+  font-size: 17px;
+}
+.rEvent {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  margin-top: 13px;
+}
+.rEvent span,
+.rChoice > b {
+  color: #dfc190;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+.rSub {
+  margin-bottom: 16px;
+}
+.rGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(345px, 100%), 1fr));
+  gap: 16px;
+}
+.rNews {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 9px;
+  justify-content: start;
+}
+.rNews p {
+  margin: 0 0 12px;
+}
+.rNews .rActions {
+  margin-top: auto;
+  width: 100%;
+  flex-wrap: wrap;
+}
+.rNews .itempic {
+  width: 31px;
+  height: 31px;
+}
+.rChoice {
+  border-bottom-color: var(--edge);
+  padding: 13px 4px;
+  border-radius: 0;
+}
+.rChoice > :last-child {
+  text-align: right;
+  max-width: 45%;
+}
+.rDeal {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr 0.75fr auto;
+  align-items: center;
+  gap: 11px;
+  border-top: 1px solid var(--edge);
+  padding: 15px 0;
+}
+.rDeal > button:first-child {
+  justify-content: start;
+  text-align: left;
+}
+.rEmpty {
+  padding: 44px 15px;
+  color: var(--soft);
+  text-align: center;
+}
+.rEmpty button {
+  margin-top: 20px;
+}
+#rForm textarea {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+  color: inherit;
+  background: #110f17;
+  border: 1px solid #413949;
+  border-radius: 8px;
+  padding: 10px;
+}
+.artBonus {
+  margin: 16px 0 0;
+  border-top: 1px solid #34313e;
+  padding-top: 14px;
+  font-size: 13px;
+}
+.artBonus .between {
+  gap: 8px;
+}
+.artBonus .between > span,
+.baseLabel {
+  font-size: 12px;
+  color: #aca3be;
+}
+.baseLabel {
+  margin: 8px 0;
+}
+.perks {
+  display: flex;
+  gap: 5px;
+  margin: 11px 0;
+}
+.perks span {
+  flex: 1;
+  text-align: center;
+  padding: 3px;
+  border-top: 2px solid #3c3747;
+  color: #918c9e;
+  font-size: 12px;
+}
+.perks .open {
+  color: #bf9ffd;
+  border-color: #7857aa;
+}
+.perks .full {
+  color: #ddc6ff;
+  border-color: #c49bff;
+  background: linear-gradient(#392c51, transparent);
+}
+.gDesk .perk {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  gap: 6px;
+  border: 1px solid #393540;
+  background: #191720;
+  padding: 8px;
+  margin: 5px 0;
+  border-radius: 7px;
+  font-size: 13px;
+  color: #d0ccdb;
+}
+.gDesk .perk b {
+  white-space: nowrap;
+  font-weight: 500;
+}
+.gDesk .perk[aria-pressed='true'] {
+  background: #302441;
+  border-color: #815ea8;
+  color: #dec4ff;
+}
+.gDesk .perk[aria-pressed='true'] b {
+  color: #78dfba;
+}
+.gDesk .perk:disabled {
+  opacity: 0.55;
+}
+.artBonus > .between:last-of-type {
+  margin-top: 10px;
+}
+@media (min-width: 981px) and (max-width: 1260px) {
+  #nav {
+    gap: 14px !important;
+  }
+  header .wrap {
+    gap: 18px;
+  }
+  #nav button {
+    font-size: 14px;
+  }
+  #nav button svg {
+    display: none;
+  }
+}
+@media (max-width: 1100px) {
+  .rDeal {
+    grid-template-columns: 1.2fr 1fr 1fr;
+  }
+  .rMetrics {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  #rList svg {
+    display: none;
+  }
+}
+@media (max-width: 980px) {
+  #nav button {
+    width: 16.66%;
+    font-size: clamp(9px, 2.7vw, 12px);
+    padding: 0 1px;
+  }
+  .rLayout {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .rWatch {
+    padding: 7px;
+  }
+  .rWatch .rBar,
+  .rWatch .rAdd {
+    display: none;
+  }
+  #rList {
+    display: flex;
+    gap: 6px;
+  }
+  #rList button {
+    width: auto;
+    min-width: 194px;
+    max-width: 220px;
+    flex: none;
+    padding: 7px;
+    gap: 7px;
+    font-size: 13px;
+  }
+  #rList strong {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .rWatch {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .rWatch .rAdd {
+    display: flex;
+    flex: none;
+    width: 38px;
+    font-size: 0;
+    gap: 0;
+    border: 0;
+    margin: 0;
+    padding: 8px;
+  }
+  .rIdentity h2 {
+    font-size: 18px;
+  }
+}
+@media (max-width: 680px) {
+  main > .radar {
+    margin: 16px 0;
+  }
+  .rBar {
+    gap: 8px;
+  }
+  .radar h1 {
+    font-size: 25px;
+  }
+  .radar h2 {
+    font-size: 17px;
+  }
+  .rActions {
+    gap: 5px;
+  }
+  .rActions small {
+    font-size: 11px;
+  }
+  .rTabs {
+    gap: 18px;
+    margin: 6px 0 12px;
+  }
+  .rTabs button {
+    font-size: 14px;
+    padding: 10px 0;
+  }
+  .rCard:not(.rWatch) {
+    padding: 14px;
+  }
+  .rLayout,
+  .rFlow {
+    gap: 11px;
+  }
+  .rSeg button {
+    font-size: 12px;
+    padding: 5px 11px;
+  }
+  .rIdentity {
+    gap: 9px;
+  }
+  .rIdentity .itempic {
+    width: 43px;
+    height: 43px;
+  }
+  .rQuote {
+    margin: 10px 0;
+    gap: 6px;
+  }
+  .rQuote b {
+    font-size: 26px;
+  }
+  .rQuote small {
+    font-size: 11px;
+  }
+  .rMetrics strong {
+    font-size: 15px;
+  }
+  .rMetrics {
+    gap: 10px;
+    margin-top: 12px;
+    padding-top: 10px;
+  }
+  .rDeal {
+    grid-template-columns: 1fr 1fr;
+    font-size: 12px;
+  }
+  .rDeal > button:first-child {
+    grid-column: span 2;
+  }
+  .rChoice {
+    font-size: 12px;
+    gap: 7px;
+  }
+  .rPlot svg {
+    height: 164px;
+  }
+  .rPlot text {
+    font-size: 20px;
+  }
+  .rLegend {
+    font-size: 11px;
+    gap: 12px;
+  }
+  .rLegend span:before {
+    width: 10px;
+  }
+  .rFoot {
+    gap: 8px;
+  }
+  .rChoice > :last-child {
+    flex-shrink: 1;
+  }
+  .rPlot {
+    margin-top: 10px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .perk[aria-pressed='true'] b {
+    animation: rIn 0.24s ease-out;
+  }
+  .rMark circle {
+    transition: fill 0.16s;
+  }
+  .rQuote b {
+    animation: rIn 0.25s ease-out;
+  }
+  .perks span {
+    transition:
+      background 0.2s,
+      border-color 0.2s;
+  }
+}
+@keyframes rIn {
+  from {
+    opacity: 0.25;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .radar *,
+  .artBonus * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+#peekStats button[aria-pressed='true'] {
+  background: #302541;
+  border-radius: 8px;
+  color: #d4adff;
+}
+#peekStats button[aria-pressed='true'] b {
+  color: #7de0b7;
+}
+#peekStats button:disabled {
+  opacity: 0.52;
+}
+.artBonus .between {
+  flex-wrap: wrap;
+}
+@media (max-width: 680px) {
+  .rPlot svg {
+    height: auto;
+  }
+  .rPlot text {
+    font-size: 21px;
+  }
+  .rPlot {
+    margin: 18px 0;
+  }
+}

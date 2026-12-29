@@ -7,6 +7,7 @@ let batch = [],
 function acceptQuote(q) {
   if (!batch.includes(q?.id) || !received(q)) return;
   successes.add(q.id);
+  Radar.observe(q.id);
   if (tab === 2) renderBuildPrices();
 
   if (q.id === 'summary') save('index2', q);
@@ -15,10 +16,25 @@ function acceptQuote(q) {
 }
 function nativeQuote(id, p) {
   try {
+    if (
+      batch.includes(id) &&
+      p?.initialItem?.id === id &&
+      captureBonuses(p.initialItem) &&
+      tab === 2 &&
+      buildSlots().some((s) => s.id === id)
+    ) {
+      if (!modal.open && !document.activeElement?.matches('input,textarea,select')) build();
+      else if (gear.slots[position]?.id === id && $('bonusPanel'))
+        $('bonusPanel').outerHTML = propertyPanel(gear.slots[position]);
+    }
     acceptQuote(normalizeQuote(id, p));
   } catch {}
 }
 function enqueue(ids, force = false) {
+  if (window.marketDemo) {
+    if (force) toast('Демо использует архивные цены');
+    return;
+  }
   const now = Date.now();
   let next = [...new Set(ids)].filter((id) => {
     if ((!get(id) && id !== 'summary') || batch.includes(id) || now - (attempt.get(id) || 0) < 60000)
@@ -84,6 +100,7 @@ function finishSync() {
   successes.clear();
   batch = [];
   busy = false;
+  refreshRadar();
   if (updateOpen) detail(selectedDetail, false);
   if (tab === 2) renderBuildPrices();
   if (!tab) {
