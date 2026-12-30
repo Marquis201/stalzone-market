@@ -120,6 +120,10 @@ function radarOverview() {
   return `<div class="rLayout">
 <aside class="rCard rWatch"><div class="rBar"><h2>Наблюдение</h2><button class="square" title="Поиск по каталогу" aria-label="Поиск по каталогу" onclick="radarPick()">${icon('search')}</button></div><div id="rList">${ids
     .map((id) => {
+      if (Season.has(id)) {
+        const info = Season.info(id);
+        return `<button aria-pressed="${id === i.id}" onclick="radarGo(0,'${id}')">${pic(id)}<div><strong>${radarName(id)}</strong><small>${moneyUnit(info.minimum)} ${radarPct(info.move)}</small></div>${radarSpark(info.points)}</button>`;
+      }
       const b = Radar.rows(get(id)),
         v = b.length > 7 ? Radar.delta(b.at(-1)[1], b.at(-8)[1]) : null;
       return `<button aria-pressed="${id === i.id}" onclick="radarGo(0,'${id}')">${pic(id)}<div><strong>${radarName(id)}</strong><small>${b.length ? rub(b.at(-1)[1]) : 'Нет истории'} ${radarPct(v)}</small></div>${radarSpark(b)}</button>`;
@@ -127,7 +131,10 @@ function radarOverview() {
     .join('')}</div>
 <button class="rAdd" onclick="radarPick()">${icon('plus', 16)} Добавить предмет</button></aside>
 <div class="rFlow"><section class="rCard">
-<div class="rBar"><div class="rIdentity">${pic(i.id)}<div><small>${esc(groups[i.group])} · за штуку</small><h2>${radarName(i.id)}</h2></div><button class="rFav" title="${pinned ? 'Убрать из наблюдения' : 'Наблюдать'}" onclick="Radar.toggle(radarId);radarPage(false)">${icon('star', 18, pinned)}</button></div>${radarPeriod()}</div>
+${
+  Season.has(i.id)
+    ? seasonCard(i.id, 'radar')
+    : `<div class="rBar"><div class="rIdentity">${pic(i.id)}<div><small>${esc(groups[i.group])} · за штуку</small><h2>${radarName(i.id)}</h2></div><button class="rFav" title="${pinned ? 'Убрать из наблюдения' : 'Наблюдать'}" onclick="Radar.toggle(radarId);radarPage(false)">${icon('star', 18, pinned)}</button></div>${radarPeriod()}</div>
 ${
   !f
     ? `<div class="rEmpty">Для прогноза нужны минимум 14 дней продаж однородного товара. Для артефактов и снаряжения сравнивайте варианты отдельно.<br><button class="btn" onclick="detail(radarId)">Открыть карточку</button></div>`
@@ -141,10 +148,11 @@ ${radarMetrics([
   ['Объём к 3 дням', radarPct((f.flow - 1) * 100)],
 ])}
 <div class="rFoot"><small>${f.old ? 'Архив · обновите цены для сделок' : f.spike ? 'Резкий скачок цены · проверьте объём' : f.fall ? 'Много лотов исчезло · возможны снятия' : f.thin ? 'Низкий объём относительно прошлых дней' : 'По завершённым дням UTC'} · ${dt(i.q.loaded)}</small><button class="link" onclick="detail(radarId)">К лотам ↗︎</button></div>`
+}`
 }
 </section>
 <section class="rCard rImpact"><div class="rBar"><h2>Влияние обновлений</h2><button class="link" onclick="radarGo(1)">Все новости →</button></div>
-${e ? radarImpact(e, i.id, f) : '<p>Связанных новостей пока нет. Прогноз опирается на историю продаж.</p>'}
+${e ? radarImpact(e, i.id, f) : '<p>Связанных новостей пока нет. Для прогноза нужна история продаж.</p>'}
 </section></div></div>`;
 }
 function radarImpact(e, id, f) {
@@ -156,7 +164,7 @@ function radarImpact(e, id, f) {
 function radarPick() {
   popup(
     'Наблюдение · ' + Radar.watch.length + ' / 16',
-    `<input id="rFind" type="search" placeholder="Поиск по 2 438 предметам" style="width:100%" maxlength="70"><div class="radar" id="rFound"></div>`,
+    `<input id="rFind" type="search" placeholder="Поиск по всему каталогу" style="width:100%" maxlength="70"><div class="radar" id="rFound"></div>`,
   );
   const show = () => {
     $('rFound').innerHTML =

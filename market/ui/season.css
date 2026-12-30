@@ -1,0 +1,578 @@
+.boostBox {
+  scroll-margin: 80px;
+}
+.boostBox h2 small {
+  font-size: 12px;
+  letter-spacing: 0;
+  color: #b292de;
+  margin-left: 6px;
+}
+.boostSlots,
+.boostStats,
+.boostSet > button:first-child {
+  display: grid;
+  gap: 6px;
+}
+.boostSlot,
+.boostTitle,
+.boostTools,
+.boostTime,
+.boostSet,
+.boostSet span,
+.boostFilter,
+#boostCurrent,
+#boostTypes,
+.seasonHead,
+.seasonActions,
+.seasonPrice {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.boostSlot {
+  background: #121219;
+  border: 1px solid #32323f;
+  border-radius: 9px;
+  padding: 5px 8px;
+  gap: 4px;
+  transition:
+    background 0.16s,
+    border-color 0.16s;
+}
+.boostSlot:hover {
+  border-color: #76579e;
+}
+.boostSlot > button:first-child,
+.boostSet > button:first-child {
+  flex: 1;
+  justify-content: start;
+  padding: 2px;
+  text-align: left;
+  min-width: 0;
+}
+.boostSlot > button:first-child > span:last-child,
+.boostTitle div {
+  min-width: 0;
+}
+.boostSlot b,
+.boostTitle b {
+  font-size: 13px;
+  font-weight: 550;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.boostSymbol,
+.boostBox .itempic,
+.boostTitle .itempic {
+  width: 37px;
+  height: 37px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: 3px;
+  background: #2c223c;
+  color: var(--violet);
+  border-radius: 8px;
+  object-fit: contain;
+}
+.boostBox .itempic,
+.boostTitle .itempic {
+  background: #15121c;
+}
+.boostSlot small,
+.boostTitle small,
+#boostCurrent,
+.boostTime,
+.boostTools button,
+.boostSet small,
+.boostSet span,
+.boostStats {
+  display: block;
+  color: #a8a4b9;
+  font-size: 12px;
+}
+.boostSlot:not(.filled) b {
+  font-weight: 400;
+  color: #ccc8d5;
+}
+.boostSlot.filled {
+  background: #262033;
+  border-color: #514062;
+}
+.boostSlot.paused {
+  background: #15141b;
+  border-color: #34303c;
+}
+.boostSlot.paused button:first-child {
+  opacity: 0.6;
+}
+.boostTools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 12px 0;
+}
+.boostTools button {
+  display: inline-flex;
+  gap: 7px;
+  min-height: 34px;
+  background: #262430;
+  border-radius: 7px;
+  color: #dccef1;
+}
+.boostTime,
+#boostCurrent {
+  display: flex;
+  justify-content: space-between;
+  margin: 9px 0 0;
+}
+.boostTime > span {
+  line-height: 1.35;
+}
+.boostBox .boostTime input,
+.boostBox .boostTime select {
+  font-size: 12px;
+  padding: 5px 8px;
+  min-height: 32px;
+  width: 104px;
+  flex-shrink: 0;
+}
+.boostTotals {
+  margin-top: 13px;
+  border-top: 1px solid #35303e;
+  padding-top: 9px;
+}
+.boostTotals summary {
+  font-size: 13px;
+  color: var(--violet);
+  cursor: pointer;
+}
+.boostStats {
+  display: grid;
+  gap: 5px;
+  margin: 9px 0 2px;
+  width: 100%;
+}
+.boostStats div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 9px;
+}
+.boostStats b {
+  font-weight: 550;
+  white-space: nowrap;
+}
+#boostTypes {
+  gap: 4px;
+  flex-wrap: wrap;
+}
+#boostTypes button {
+  flex: 1;
+  font-size: 13px;
+  white-space: nowrap;
+  padding: 9px 10px;
+  border-radius: 8px;
+  color: #bdb5ce;
+  background: #1a1820;
+  border: 1px solid #36303e;
+}
+#boostTypes button[aria-pressed='true'],
+.boostCard[aria-pressed='true'],
+#seasonSwitch[aria-pressed='true'] {
+  color: #e4ccff;
+  background: #38294e;
+  border-color: #654884;
+}
+.boostFilter {
+  margin-top: 15px;
+}
+.boostFilter .search {
+  flex: 1;
+  min-width: 0;
+}
+.boostFilter input {
+  width: 100%;
+}
+.boostFilter select {
+  max-width: 45%;
+  font-size: 13px;
+}
+#boostCurrent {
+  margin: 12px 0;
+}
+#boostList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  overflow: auto;
+  max-height: min(55vh, 550px);
+  padding-right: 3px;
+  scrollbar-width: thin;
+}
+.boostCard {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  justify-content: start;
+  text-align: left;
+  border: 1px solid #393443;
+  border-radius: 12px;
+  background: #15141d;
+  padding: 13px;
+  min-width: 0;
+  gap: 3px;
+}
+.boostCard:hover,
+.boostTools button:hover:not(:disabled) {
+  background: #262133;
+  border-color: #875bb4;
+}
+.boostTitle {
+  width: 100%;
+  gap: 10px;
+}
+.boostTitle b {
+  font-size: 14px;
+  white-space: normal;
+  line-height: 1.3;
+}
+.boostTitle small {
+  margin-top: 3px;
+}
+.boostTitle > svg {
+  margin-left: auto;
+  color: var(--violet);
+  flex: none;
+}
+.boostCard .boostStats {
+  font-size: 13px;
+}
+.boostLower {
+  font-size: 11px;
+  color: #e3ba86;
+  margin-top: auto;
+  padding-top: 6px;
+}
+.boostSet {
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+}
+.boostSet span {
+  display: flex;
+  align-items: center;
+}
+.boostSet .itempic {
+  width: 32px;
+  height: 32px;
+}
+.seasonHead {
+  gap: 14px;
+}
+#seasonSwitch {
+  font-size: 14px;
+  color: #c9abf1;
+  background: #241d30;
+  border: 1px solid #433352;
+  border-radius: 10px;
+  padding: 8px 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+#seasonSwitch:hover {
+  background: #37264a;
+}
+#seasonNotice:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  padding: 12px 0 0;
+}
+#seasonNotice .link {
+  flex-shrink: 0;
+}
+.itempic.winterIcon {
+  display: inline-grid;
+  place-items: center;
+  position: relative;
+  border-radius: 10px;
+  background: linear-gradient(150deg, #443762, #251f37);
+  color: #d2baff;
+  flex: none;
+  width: 42px;
+  height: 42px;
+}
+.itempic.winterIcon.gift {
+  background: linear-gradient(150deg, #4a342f, #2f2023);
+  color: #f4c38b;
+}
+.winterIcon b {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  background: #664d97;
+  border-radius: 5px;
+  color: #fff;
+  font-size: 11px;
+  min-width: 15px;
+  text-align: center;
+  padding: 0 2px;
+}
+.seasonCard {
+  font-size: 14px;
+  min-width: 0;
+}
+.seasonCard .between {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.seasonCard small,
+.seasonTag {
+  font-size: 12px;
+  color: #aba1bb;
+  display: block;
+  font-weight: 400;
+}
+.seasonCard .flex > b,
+.seasonCard .flex div > b {
+  font-size: 17px;
+}
+.seasonPrice {
+  margin: 12px 0 0;
+}
+.seasonPrice strong {
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.seasonCard .rSeg button {
+  padding: 5px 10px;
+  color: var(--muted);
+}
+.seasonCard .rSeg button[aria-pressed='true'] {
+  color: #d6b8ff;
+}
+.seasonPlot {
+  margin: 6px 0 12px;
+  position: relative;
+}
+.seasonPlot svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 210px;
+}
+.seasonPlot circle:hover {
+  fill: white;
+  stroke: #e2c6ff;
+  stroke-width: 3px;
+}
+.seasonTip {
+  font-size: 12px;
+  text-align: center;
+  color: #c6a9ec;
+  padding-top: 3px;
+}
+.seasonSummary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+.seasonSummary b {
+  font-size: 17px;
+  display: block;
+  margin: 4px 0;
+  font-weight: 550;
+}
+.seasonEmpty {
+  text-align: center;
+  padding: 26px 8px;
+  color: var(--muted);
+}
+.seasonActions {
+  justify-content: space-between;
+  margin-top: 12px;
+}
+.seasonHistory {
+  margin-top: 13px;
+}
+.seasonHistory summary {
+  cursor: pointer;
+  color: var(--violet);
+}
+.seasonCard p,
+.seasonCard input {
+  font-size: 13px;
+  color: var(--muted);
+  width: 100%;
+}
+@media (max-width: 980px) {
+  .seasonHead {
+    flex-wrap: wrap;
+  }
+  .seasonCard .rSeg {
+    flex: none;
+  }
+  .seasonCard .flex {
+    min-width: 0;
+  }
+  .seasonSummary b {
+    font-size: 14px;
+  }
+  .seasonSummary {
+    gap: 6px;
+  }
+}
+@media (max-width: 650px) {
+  #boostList {
+    grid-template-columns: minmax(0, 1fr);
+    max-height: 45vh;
+  }
+  #boostTypes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  #boostTypes button {
+    font-size: 12px;
+    padding: 8px 4px;
+    gap: 4px;
+  }
+  .boostFilter {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+  }
+  .boostFilter select {
+    max-width: 100%;
+    width: 100%;
+  }
+  .seasonHead {
+    gap: 9px;
+    justify-content: space-between;
+  }
+  #seasonSwitch {
+    padding: 6px 9px;
+    font-size: 12px;
+  }
+  .seasonCard .flex div > b {
+    font-size: 15px;
+  }
+  .seasonSummary small,
+  .seasonCard small {
+    font-size: 11px;
+  }
+  .seasonSummary b {
+    font-size: 13px;
+  }
+  .seasonSummary > div {
+    overflow-wrap: anywhere;
+  }
+  #seasonNotice:not([hidden]) {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .gLower .g-bolt span {
+    display: block;
+    font-size: 11px;
+  }
+  .gLower .g-pulse {
+    margin-left: auto;
+  }
+}
+@media (max-width: 395px) {
+  .gLower .g-pulse span {
+    display: none;
+  }
+  .seasonSummary b {
+    font-size: 12px;
+  }
+  .seasonTip {
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .boostCard,
+  .seasonPlot,
+  .boostSlot.filled > .itempic {
+    animation: rise301 0.2s ease-out;
+  }
+  .boostCard {
+    transition:
+      background 0.16s,
+      border-color 0.16s,
+      transform 0.15s;
+  }
+  .boostCard:active {
+    transform: scale(0.986);
+  }
+}
+@keyframes rise301 {
+  from {
+    opacity: 0.5;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.seasonActions {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.seasonCard .flex > div,
+.seasonCard .flex {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.seasonCard .seasonHistory {
+  max-height: 34vh;
+  overflow: auto;
+}
+@media (max-width: 980px) {
+  html {
+    scroll-padding-bottom: calc(82px + env(safe-area-inset-bottom));
+  }
+  #table button.item {
+    scroll-margin-bottom: 82px;
+  }
+  .seasonCard .seasonActions button {
+    font-size: 13px;
+  }
+}
+.seasonPick[aria-pressed='true'] {
+  background: #b88aff10;
+  border-radius: 9px;
+}
+.seasonPick .right {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.seasonPick .flex > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.seasonPick b {
+  white-space: normal;
+  line-height: 1.3;
+}
+#seasonSwitch[aria-pressed='true'] {
+  color: #e1cfff;
+  border-color: #9468cc;
+  background: #362649;
+}
+@media (max-width: 650px) {
+  .seasonPick .itempic {
+    display: none;
+  }
+  .seasonPick b {
+    font-size: 13px;
+  }
+}

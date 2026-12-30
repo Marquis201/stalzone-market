@@ -42,9 +42,11 @@ const num = (n, d = 0) => Number(n).toLocaleString('ru-RU', { maximumFractionDig
       minute: '2-digit',
     }),
   pic = (id, cl = '') =>
-    get(id)?.img === 0
-      ? `<span class="itempic ${cl}">${icon('gear', 26)}</span>`
-      : `<img class="itempic ${cl}" src="${id}.webp" alt="">`;
+    Season.has(id)
+      ? seasonIcon(id, cl)
+      : get(id)?.img === 0
+        ? `<span class="itempic ${cl}">${icon('gear', 26)}</span>`
+        : `<img class="itempic ${cl}" src="${id}.webp" alt="">`;
 function read(k, d) {
   try {
     return JSON.parse(localStorage.getItem('zm.' + k)) ?? d;
@@ -116,6 +118,7 @@ function start() {
   radarStart();
   setInterval(() => {
     if (tab === 2 && !document.hidden) renderBuildPrices();
+    if (tab === 6 && !document.hidden) Donate.refresh();
     if (!tab && modal.open && $('quoteDetail')) detail(selectedDetail, false);
     if (!tab && !modal.open) {
       table();
@@ -143,14 +146,14 @@ function nav(n) {
   window.scrollTo(0, 0);
 }
 function render() {
-  $('nav').innerHTML = [0, 5, 1, 2, 3, 4]
+  $('nav').innerHTML = [0, 5, 1, 6, 2, 3, 4]
     .map(
       (n) =>
-        `<button class="${tab === n ? 'on' : ''}" onclick="nav(${n})">${icon(['market', 'calc', 'gear', 'book', 'info', 'pulse'][n])}${['Аукцион', 'Перекуп', 'Сборки', 'Журнал', 'Советы', 'Аналитика'][n]}</button>`,
+        `<button class="${tab === n ? 'on' : ''}" onclick="nav(${n})">${icon(['market', 'calc', 'gear', 'book', 'info', 'pulse', 'dc'][n])}${['Аукцион', 'Перекуп', 'Сборки', 'Журнал', 'Советы', 'Аналитика', 'Донат'][n]}</button>`,
     )
     .join('');
   $('budget').innerHTML = icon('money', 20) + rub(account().free);
-  [overview, calculator, build, logbook, guidePage, radarPage][tab]();
+  [overview, calculator, build, logbook, guidePage, radarPage, Donate.render][tab]();
 }
 function syncState() {
   if ($('sync')) {
@@ -193,7 +196,7 @@ function resetFilters() {
   $('query').focus();
 }
 function overview() {
-  main.innerHTML = `<div class="title between"><h1>Аукцион</h1><div class="flex"><span class="note" id="stamp"></span><button class="btn" aria-controls="insights" id="compact" onclick="toggleOverview(!$('insights').hidden)"></button><button class="btn" id="sync"  onclick="sync()"></button></div></div>
+  main.innerHTML = `<div class="title between"><div class="seasonHead"><h1>Аукцион</h1><button id="seasonSwitch" aria-pressed="${group === 'events'}" onclick="if(group==='events')resetFilters();else showEvents()">${icon('present', 17)} Ивенты</button></div><div class="flex"><span class="note" id="stamp"></span><button class="btn" aria-controls="insights" id="compact" onclick="toggleOverview(!$('insights').hidden)"></button><button class="btn" id="sync"  onclick="sync()"></button></div></div>
 <div class="grid" id="insights"><section id="chart" class="card pad"></section><section id="watch" class="card pad mist"></section></div>
 <section class="card panel" id="panel"><div class="bar"><div class="search">${icon('search')}<input type="search" id="query" placeholder="Название или ID" aria-label="Поиск" oninput="search=this.value;resetList()" onkeydown="if(event.key==='Enter'&&visible.length){event.preventDefault();detail(visible[0])}" ></div>
 <select aria-label="Категория" id="group" onchange="group=this.value;resetList()"><option value="">Все категории</option>${Object.entries(
@@ -202,7 +205,7 @@ function overview() {
     .map(([k, v]) => `<option value="${k}">${v}</option>`)
     .join('')}</select>
 <select aria-label="Фильтр" id="filter" onchange="filter=this.value;resetList()"><option value="">Все предметы</option><option value="traded">Были сделки за 7 д</option><option value="deals">Прошли отбор</option><option value="afford">По бюджету</option><option value="grow">Растут за 7 д</option><option value="fall">Падают за 7 д</option><option value="tools">Улучшение</option></select><button class="btn" id="fav" onclick="onlyFav=!onlyFav;resetList()">${icon('star', 17)} Избранное</button><button class="btn" id="reset" onclick="resetFilters()">Сбросить</button></div>
-<div id="paging" class="between"></div>
+<div id="seasonNotice" hidden></div><div id="paging" class="between"></div>
 <select id="sortMobile" aria-label="Сортировка" onchange="order=this.value;direction=['ask','weekly'].includes(order)?1:-1;resetList()"><option value="">По умолчанию</option><option value="profit">По прибыли</option><option value="count">По числу сделок</option><option value="move">По росту</option><option value="weekly">По цене за неделю</option><option value="ask">По выкупу за штуку</option></select><div class="scroller" id="table"></div><div id="more" class="between"></div></section>`;
   toggleOverview(read('compact', false));
   $('query').value = search;
@@ -216,6 +219,10 @@ function overview() {
   table();
 }
 function stamp() {
+  if (group === 'events') {
+    $('stamp').textContent = window.marketDemo ? 'Архив ивентов · декабрь 2026' : 'Цены ивентов · STALCASH';
+    return;
+  }
   if (!indexTime) {
     $('stamp').textContent = 'Нет сводки';
     return;
@@ -227,6 +234,10 @@ function stamp() {
 }
 function resetList() {
   page = 0;
+  if (group === 'events' && !search && !Season.matches(get(chosen))) {
+    chosen = 'j0gv7';
+    toggleOverview(false);
+  }
   table();
   if (document.activeElement !== $('query')) reveal($('table'));
   requestPage();
@@ -235,7 +246,10 @@ function requestPage() {
   clearTimeout(lookupTimer);
   lookupTimer = setTimeout(() => {
     if (!tab && filter !== 'deals')
-      enqueue(visible.filter((id) => get(id).listed || get(id).idx || visible.length === 1));
+      enqueue([
+        ...(group === 'events' ? [Season.catalogKey] : []),
+        ...visible.filter((id) => get(id).listed || get(id).idx || visible.length === 1),
+      ]);
   }, 550);
 }
 function jump(n) {
@@ -264,6 +278,11 @@ function focusItem(id) {
   });
 }
 function recommend() {
+  $('watch').dataset.season = String(group === 'events');
+  if (group === 'events') {
+    $('watch').innerHTML = seasonWatch();
+    return;
+  }
   const set = [...detailed.keys()].map((id) => analyze(get(id)));
   const picks = set.filter((i) => i.ok).sort((a, b) => b.stress - a.stress || b.sales - a.sales);
   const list = (
@@ -301,19 +320,27 @@ function sortBy(k) {
 }
 const moneyUnit = (v) => (v == null ? '—' : num(v, 2) + ' ₽');
 function table() {
+  if ($('watch').dataset.season !== String(group === 'events')) stamp();
+  if ($('watch').dataset.season !== String(group === 'events') || group === 'events') recommend();
+  $('seasonSwitch').setAttribute('aria-pressed', String(group === 'events'));
+  $('seasonNotice').hidden = group !== 'events';
+  if (group === 'events')
+    $('seasonNotice').innerHTML =
+      `<span>STALCASH · Для подарков и кейсов тренд показан по минимумам за доступную часть недели. Нажмите на предмет, чтобы посмотреть даты и медианы продаж.${Season.missing.has(Season.catalogKey) ? ' Список не обновился. Показаны сохранённые предметы.' : ''}</span><button class="link" onclick="addSeasonItem()">+ По ссылке</button>`;
+
   let key = fold(search),
     t = Date.now(),
     max = account().max;
   let list = market.filter(
     (i) =>
       (!key || i.keys.includes(key)) &&
-      (!group || group === i.group) &&
+      (!group || (group === 'events' ? Season.matches(i) : group === i.group)) &&
       (!onlyFav || fav.includes(i.id)) &&
       (!filter ||
         {
-          traded: !!i.idx,
-          grow: i.idx?.move > 0,
-          fall: i.idx?.move < 0,
+          traded: Season.has(i.id) ? Season.info(i.id).count > 0 : !!i.idx,
+          grow: (Season.has(i.id) ? Season.info(i.id).move : i.idx?.move) > 0,
+          fall: (Season.has(i.id) ? Season.info(i.id).move : i.idx?.move) < 0,
           afford: !!i.q,
           deals: !!i.q,
           tools: /инструмент|запчаст/.test(i.keys),
@@ -330,17 +357,20 @@ function table() {
     list = list.filter((i) => !analysis(i).offersStale && analysis(i).buy && analysis(i).buy <= max);
   if (order) {
     const value = (i) =>
-      ['ask', 'profit'].includes(order)
-        ? i.q && !analysis(i).offersStale
-          ? analysis(i)[order]
-          : null
-        : i.idx?.[order];
+      Season.has(i.id)
+        ? Season.info(i.id)[order === 'ask' ? 'minimum' : order]
+        : ['ask', 'profit'].includes(order)
+          ? i.q && !analysis(i).offersStale
+            ? analysis(i)[order]
+            : null
+          : i.idx?.[order];
     list.sort((a, b) => {
       let x = value(a),
         y = value(b);
       return x == null || y == null ? Number(x == null) - Number(y == null) : direction * (x - y);
     });
   }
+  if (group === 'events' && !order && !key) list.sort((a, b) => seasonRank(a.id) - seasonRank(b.id));
   if (key && !order) {
     const priority = (i) =>
       i.id === key ? 0 : fold(i.name) === key ? 1 : fold(i.name).startsWith(key) ? 2 : 3;
@@ -354,17 +384,18 @@ function table() {
   $('fav').setAttribute('aria-pressed', String(onlyFav));
   $('fav').classList.toggle('active', onlyFav);
   const buttons = `<div class="flex pager"><button class="btn" aria-label="Назад" onclick="jump(page-1)" ${page ? '' : 'disabled'}>‹</button><span>${page + 1} / ${listPages}</span><button class="btn" aria-label="Дальше" onclick="jump(page+1)" ${page + 1 < listPages ? '' : 'disabled'}>›</button></div>`;
+  const seasonalPage = part.some((i) => Season.has(i.id));
   $('paging').innerHTML =
-    `<span class="note"><b id="count">${list.length ? num(page * pageSize + 1) + '–' + num(page * pageSize + part.length) : '0'} из ${num(list.length)}</b> · ${filter === 'deals' || filter === 'afford' || ['ask', 'profit'].includes(order) ? 'По загруженным лотам' : 'Цены за штуку'}</span>` +
+    `<span class="note"><b id="count">${list.length ? num(page * pageSize + 1) + '–' + num(page * pageSize + part.length) : '0'} из ${num(list.length)}</b> · ${filter === 'deals' || filter === 'afford' || ['ask', 'profit'].includes(order) ? 'По загруженным лотам' : seasonalPage ? 'Минимумы и медианы ивентов по данным STALCASH' : 'Цены за штуку'}</span>` +
     buttons;
   $('more').innerHTML =
     listPages > 1 ? `<button class="link" onclick="jump(0)">В начало</button>` + buttons : '';
-  $('table').innerHTML = list.length
+  const markup = list.length
     ? `<table><thead><tr><th>Предмет</th>${[
         ['weekly', 'Цена / 7 д'],
         ['move', 'Тренд / 7 д'],
         ['count', 'Сделки / 7 д'],
-        ['ask', 'Выкуп / шт.'],
+        ['ask', seasonalPage ? 'Мин. цена' : 'Выкуп / шт.'],
         ['profit', 'Прогноз / лот'],
       ]
         .map(
@@ -373,7 +404,11 @@ function table() {
         )
         .join('')}<th>Лоты</th></tr></thead><tbody>${part.map(marketRow).join('')}</tbody></table>`
     : `<div class="empty">${onlyFav && !fav.length ? 'Нажми на звезду рядом с предметом, чтобы добавить его в избранное.' : filter === 'deals' || filter === 'afford' ? 'Среди загруженных лотов нет подходящих.' : 'По этим условиям ничего не найдено.'}<br><button class="link sp" onclick="resetFilters()">Сбросить фильтры</button></div>`;
-  cardLabels();
+  if ($('table').lastMarkup !== markup) {
+    $('table').innerHTML = markup;
+    $('table').lastMarkup = markup;
+    cardLabels();
+  }
 }
 function badge(code, text = rarityName(code)) {
   return `<span class="grade grade-${Number.isInteger(code) && rarities[code] ? code : 'unknown'}">${esc(text)}</span>`;
@@ -390,6 +425,7 @@ function offerLabel(i) {
   return badge(o[4], rarityName(o[4]) + (o[5] != null ? ' +' + o[5] : ''));
 }
 function marketRow(i) {
+  if (Season.has(i.id)) return seasonRow(i);
   const loading = batch.includes(i.id) || pending.includes(i.id);
   const hasOffer = !i.offersStale && i.buy;
   const state = loading ? 'Загрузка…' : i.offersStale ? i.risk : i.restricted && i.buy ? 'Варианты' : i.risk;
@@ -437,6 +473,15 @@ function priceLevels(i, historyLabel) {
 }
 function chart() {
   if ($('insights').hidden) return;
+  if (Season.has(chosen)) {
+    const node = $('chart').querySelector('.seasonCard');
+    const markup = seasonCard(chosen);
+    if (node?.seasonView !== markup) {
+      $('chart').innerHTML = markup;
+      $('chart').firstElementChild.seasonView = markup;
+    }
+    return;
+  }
   const i = analyze(get(chosen)),
     s = i.series,
     vals = s.map((e) => e[1]),
@@ -618,6 +663,7 @@ function updateDetail(id) {
   if (batch.includes(id) || pending.includes(id)) $('quoteStatus').textContent = 'Обновляю лоты…';
 }
 function detail(id, refresh = true) {
+  if (Season.has(id)) return eventDetail(id, refresh);
   selectedDetail = id;
   if (refresh) enqueue([id]);
   let i = analyze(get(id)),

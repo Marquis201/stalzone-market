@@ -15,6 +15,7 @@ let cfg = { ...defaults, ...read('options', {}) },
   group = '',
   onlyFav = false;
 const groups = {
+  events: 'Ивенты',
   resources: 'Ресурсы',
   repair: 'Ремонт',
   artefacts: 'Артефакты',

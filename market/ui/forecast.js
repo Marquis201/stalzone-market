@@ -18,7 +18,12 @@ const Radar = (() => {
     end: day('2027-01-13'),
     url: 'https://forum.exbo.net/d/199165-patchnout-09122026/1',
     body: 'В календаре можно получить стандартные и продвинутые инструменты и запчасти. Дополнительное предложение может давить на цены. Спрос на улучшения способен компенсировать этот эффект.',
-    hits: defaultIds.slice(0, 4).map((id) => ({ id, sign: -1, why: 'Больше наград' })),
+    hits: [
+      ...defaultIds.slice(0, 4).map((id) => ({ id, sign: -1, why: 'Больше наград' })),
+      ...Object.keys(eventSeed)
+        .filter((id) => !id.startsWith('xeon'))
+        .map((id) => ({ id, sign: 0, why: 'Предмет события' })),
+    ],
   };
   const memory = read('radar3', {}),
     db = window.radarArchive,

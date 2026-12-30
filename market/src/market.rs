@@ -1,8 +1,30 @@
 use serde_json::{json, Value as V};
+fn season_path(id: &str) -> Option<String> {
+    if id == "eventlist" {
+        return Some("category/newyear".to_owned());
+    }
+    let slug = id.strip_prefix("event:")?;
+    let (name, code) = slug.split_once("--")?;
+    let valid = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit();
+    if slug.len() > 148 || !(3..=16).contains(&code.len()) || !code.bytes().all(valid)
+        || !name.split('-').all(|part| !part.is_empty() && part.bytes().all(valid)) {
+        return None;
+    }
+    Some(format!("item/{slug}"))
+}
 pub fn allowed(id: &str) -> bool {
+    if id.starts_with("event") && season_path(id).is_some() {
+        return true;
+    }
     id == "summary" || include_str!("../ids.txt").lines().any(|key| key == id)
 }
 pub fn parse(page: &str, id: &str) -> Option<V> {
+    if season_path(id).is_some() {
+        if page.len() > 2_000_000 {
+            return None;
+        }
+        return Some(json!({"season": page}));
+    }
     let body = page
         .split_once("id=\"__NEXT_DATA__\"")?
         .1
@@ -53,7 +75,9 @@ pub fn download(id: &str) -> Option<V> {
             "-A",
             "ZoneMarket/2.0 (personal desktop price viewer)",
         ])
-        .arg(if id == "summary" {
+        .arg(if let Some(path) = season_path(id) {
+            format!("https://stalcash.ru/{path}")
+        } else if id == "summary" {
             "https://sctools.tech/auction".to_owned()
         } else {
             format!("https://sctools.tech/items/{id}")
@@ -68,6 +92,16 @@ pub fn download(id: &str) -> Option<V> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn winter_items() {
+        assert_eq!(season_path("eventlist").as_deref(), Some("category/newyear"));
+        assert_eq!(season_path("event:ogromnyy-podarok--j0gv7").as_deref(), Some("item/ogromnyy-podarok--j0gv7"));
+        assert!(allowed("event:novogodniy-keys-1-go-urovnya--96d6q"));
+        assert!(!allowed("event:../other--abc"));
+        assert!(!allowed("event:foo--abc?user"));
+        assert!(!allowed("event:foo--abc'"));
+        assert_eq!(parse("html", "event:foo--abc").unwrap()["season"], "html");
+    }
     #[test]
     fn rejects_bad() {
         assert!(parse("html", "401j").is_none());

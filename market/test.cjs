@@ -3,13 +3,13 @@ const vm = require('node:vm'),
   assert = require('node:assert/strict');
 const root = fs.existsSync('ui') ? 'ui/' : 'STALZONE/Web/';
 const ctx = { localStorage:{getItem:()=>null,setItem:()=>{}}, document: { getElementById: () => null }, window: {}, assert, fs, console, root };
-const scripts = ['market', 'items', 'catalog', 'app', 'engine', 'properties','gear', 'quotes', 'mobile','forecast','analysis'];
+const scripts = ['market', 'items', 'catalog', 'app', 'engine', 'properties','buffs','gear', 'quotes', 'mobile','events','forecast','analysis','donate'];
 vm.runInNewContext(
   scripts.map((k) => fs.readFileSync(root + k + '.js', 'utf8')).join('\n') +
     `
-assert.equal(market.length,2438);
+assert.equal(market.length,2455);
 assert.equal(byID.size,market.length);
-assert.equal(Object.keys(groups).length,18);
+assert.equal(Object.keys(groups).length,19);
 assert.equal(seed.at(-1).rows.length,1081);
 assert.equal(market.filter(i=>i.img).length,2432);
 for(let i of market){
@@ -188,6 +188,6 @@ for(let i of equipment){
  assert(Object.values(calculateBuild().s).every(Number.isFinite),i.id)
 }
 console.log('PASS',market.length,'market items,',equipment.length,'equipment items, commission, lot pricing, stale data, armor, contamination')
-` + fs.readFileSync("test-radar.cjs","utf8"),
+` + fs.readFileSync("test-radar.cjs","utf8") + "\n" + fs.readFileSync("test-season.cjs","utf8") + "\n" + fs.readFileSync("test-donate.cjs","utf8"),
   ctx,
 );

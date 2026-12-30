@@ -16,6 +16,23 @@ function acceptQuote(q) {
 }
 function nativeQuote(id, p) {
   try {
+    if (id === Season.catalogKey || id.startsWith('event:')) {
+      const origin = batch.find((key) => Donate.route(key) === id);
+      if (!origin) return;
+      const key = origin.startsWith('shop:')
+        ? Donate.accept(origin, p)
+          ? origin
+          : null
+        : Season.receive(id, p);
+      if (key) {
+        successes.add(key);
+        failed.delete(key);
+        if (key === Season.catalogKey)
+          enqueue(Object.keys(Season.items).filter((k) => !Season.items[k].history.length));
+        refreshSeason();
+      }
+      return;
+    }
     if (
       batch.includes(id) &&
       p?.initialItem?.id === id &&
@@ -37,9 +54,17 @@ function enqueue(ids, force = false) {
   }
   const now = Date.now();
   let next = [...new Set(ids)].filter((id) => {
-    if ((!get(id) && id !== 'summary') || batch.includes(id) || now - (attempt.get(id) || 0) < 60000)
+    if (
+      (!get(id) &&
+        !(id.startsWith('shop:') && Donate.shop[id.slice(5)]?.[2]) &&
+        id !== 'summary' &&
+        id !== Season.catalogKey) ||
+      batch.includes(id) ||
+      now - (attempt.get(id) || 0) < 60000
+    )
       return false;
-    const t = id === 'summary' ? indexTime : get(id).q?.loaded;
+    const t =
+      id === 'summary' ? indexTime : (Donate.requested(id) ?? Season.requested(id) ?? get(id)?.q?.loaded);
     const oldFormat = get(id)?.q?.kind === 'artefact' && !get(id).q.artGroups;
     return force || oldFormat || !fresh(t, 14 * 60000, now) || failed.has(id);
   });
@@ -51,7 +76,13 @@ function enqueue(ids, force = false) {
     }
     return;
   }
-  pending = [...new Set([...next, ...pending])].slice(0, 39);
+  const queued = [
+    ...new Set([
+      ...next.slice(0, ids.some((k) => k?.startsWith('shop:')) ? Object.keys(Donate.shop).length + 5 : 39),
+      ...pending,
+    ]),
+  ];
+  pending = queued.slice(0, 44 + Object.keys(Donate.shop).length);
   if (!busy) runBatch();
   else if (!tab) syncState();
 }
@@ -61,6 +92,7 @@ async function runBatch() {
   busy = true;
   batchTimeout = setTimeout(finishSync, 22000);
   syncState();
+  if (tab === 6) Donate.refresh();
   if (!tab) {
     recommend();
     table();
@@ -72,7 +104,7 @@ async function runBatch() {
     return;
   }
   if (window.ipc?.postMessage) {
-    window.ipc.postMessage(JSON.stringify(batch));
+    window.ipc.postMessage(JSON.stringify(batch.map(Donate.route)));
     return;
   }
   await Promise.all(
@@ -95,12 +127,18 @@ async function runBatch() {
 }
 function finishSync() {
   clearTimeout(batchTimeout);
-  for (const id of batch) if (!successes.has(id)) failed.add(id);
+  for (const id of batch)
+    if (!successes.has(id)) {
+      failed.add(id);
+      Season.failure(id);
+    }
   const updateOpen = modal.open && batch.includes(selectedDetail) && $('quoteDetail');
   successes.clear();
   batch = [];
   busy = false;
+  if (tab === 6) Donate.refresh();
   refreshRadar();
+  refreshSeason();
   if (updateOpen) detail(selectedDetail, false);
   if (tab === 2) renderBuildPrices();
   if (!tab) {
@@ -130,18 +168,23 @@ function sync(auto = false) {
     filter === 'deals' || filter === 'afford'
       ? [...visible, ...starter]
       : visible.filter((id) => get(id).listed || get(id).idx || visible.length === 1);
-  enqueue(['summary', chosen, ...list, ...fav.slice(0, 10)], !auto);
+  enqueue(
+    ['summary', chosen, ...(group === 'events' ? [Season.catalogKey] : []), ...list, ...fav.slice(0, 10)],
+    !auto,
+  );
 }
 function mobileStart() {
   sync(true);
   setInterval(() => {
     if (!document.hidden && !tab) sync(true);
     if (!document.hidden && tab === 2) requestBuildPrices();
+    if (!document.hidden && tab === 6) Donate.sync();
   }, 900000);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
       if (!busy && pending.length) runBatch();
       if (tab === 2) requestBuildPrices();
+      if (tab === 6) Donate.sync();
       if (!tab) {
         table();
         recommend();
